@@ -1,0 +1,254 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"net/http"
+	"strings"
+
+	"amdl/apps/amdl/internal/service"
+	"amdl/internal/client"
+	"amdl/internal/local"
+)
+
+// check is one line of amdl doctor's report. A check that is not required
+// is informational: its failure does not fail the command.
+type check struct {
+	Name     string         `json:"name"`
+	OK       bool           `json:"ok"`
+	Required bool           `json:"required"`
+	Detail   map[string]any `json:"detail,omitempty"`
+	Hint     string         `json:"hint,omitempty"`
+}
+
+// doctorCmd checks what a command needs: a server that answers with a ready
+// wrapper. A failed required check's hint is also the error's hint. It never
+// starts a backend.
+func doctorCmd(*flag.FlagSet) func(e *env, args []string) error {
+	return func(e *env, args []string) error {
+		if len(args) > 0 {
+			return usageErr("usage: amdl doctor [--server name|url|embedded]")
+		}
+		dirs, err := local.DefaultDirs()
+		if err != nil {
+			return err
+		}
+		srv, storageChk := e.serverCheck(dirs)
+		checks := []check{srv}
+		if srv.Detail["simulate"] == true {
+			checks = append(checks, simulateCheck())
+		}
+		if storageChk != nil {
+			checks = append(checks, *storageChk)
+		}
+		checks = append(checks, localCheck(dirs))
+		failed, hints := []string{}, []string{}
+		for _, c := range checks {
+			if c.Required && !c.OK {
+				failed = append(failed, c.Name)
+				if c.Hint != "" {
+					hints = append(hints, c.Hint)
+				}
+			}
+		}
+		if err := e.out.result(map[string]any{"ok": len(failed) == 0, "checks": checks}); err != nil {
+			return err
+		}
+		if len(failed) > 0 {
+			return &cliError{Code: "checks_failed", exit: exitUnavailable,
+				Message: "failed: " + strings.Join(failed, ", "), Hint: strings.Join(hints, "; ")}
+		}
+		return nil
+	}
+}
+
+// serverCheck reports the server a command would use, its wrapper state, and
+// an optional non-required storage topology check when /system reports
+// storage_relation.
+func (e *env) serverCheck(dirs local.Dirs) (check, *check) {
+	c := check{Name: "server", Required: true, Detail: map[string]any{}}
+	t, err := e.resolve()
+	if err != nil {
+		c.Detail["error"] = asCLIError(err).Message
+		c.Hint = "amdl context add <name> <url> for a server elsewhere, or amdl service install to run one here"
+		return c, nil
+	}
+	rt, localUp := local.ReadRuntime(e.ctx, dirs)
+	if t.Embedded {
+		if !localUp {
+			st := local.Inspect(dirs)
+			c.OK = true
+			c.Detail["mode"] = "embedded, started per command"
+			c.Detail["configured"] = st.Configured
+			c.Detail["database"] = st.DatabasePath
+			return c, nil
+		}
+		t.URL = rt.URL
+	}
+	cl, err := client.New(t.URL)
+	if err != nil {
+		c.Detail["error"] = err.Error()
+		return c, nil
+	}
+	c.Detail["url"] = cl.Base()
+	raw, err := cl.Call(e.ctx, http.MethodGet, "/api/v1/system", nil, nil)
+	if err != nil {
+		c.Detail["error"] = asCLIError(err).Message
+		c.Hint = "is the backend running? amdl service status shows a local one"
+		return c, nil
+	}
+	var sys struct {
+		Version         string                  `json:"version"`
+		Simulate        bool                    `json:"simulate"`
+		Storage         []client.Storage        `json:"storage"`
+		StorageRelation *client.StorageRelation `json:"storage_relation"`
+	}
+	_ = json.Unmarshal(raw, &sys) // missing fields stay empty
+	storageChk := storageTopologyCheck(sys.Storage, sys.StorageRelation, e.server)
+	c.OK = true
+	c.Detail["version"] = sys.Version
+	if sys.Simulate {
+		c.Detail["simulate"] = true
+	}
+	// Simulate mode downloads nothing, so it needs no wrapper.
+	w, err := cl.WrapperStatus(e.ctx)
+	switch {
+	case err != nil:
+		c.Detail["wrapper_error"] = asCLIError(err).Message
+		if !sys.Simulate {
+			c.OK = false
+			c.Hint = "native Apple Music account service did not answer; check server logs"
+		}
+	default:
+		c.Detail["wrapper_ready"], c.Detail["wrapper_logged_in"], c.Detail["regions"] = w.Ready, w.LoggedIn, w.Regions
+		if w.Remote != nil && w.Remote.Configured {
+			c.Detail["remote_wrapper"] = w.Remote
+		}
+		if sys.Simulate {
+			break
+		}
+		if what, fix := w.Problem(); what != "" {
+			c.OK, c.Hint = false, what+": "+fix
+		}
+	}
+	return c, storageChk
+}
+
+// storageTopologyCheck turns GET /api/v1/system's storage_relation into a
+// non-required doctor check so CLI users also get cross-volume guidance.
+func storageTopologyCheck(storage []client.Storage, rel *client.StorageRelation, serverFlag string) *check {
+	if rel == nil || rel.Recommendation == "" || rel.Recommendation == "unknown" {
+		return nil
+	}
+	detail := map[string]any{
+		"recommendation": rel.Recommendation,
+	}
+	if rel.SameVolume != nil {
+		detail["same_volume"] = *rel.SameVolume
+	}
+	if rel.SamePhysicalDisk != nil {
+		detail["same_physical_disk"] = *rel.SamePhysicalDisk
+	}
+	if rel.SameFilesystem != nil {
+		detail["same_filesystem"] = *rel.SameFilesystem
+	}
+	if rel.SuggestedTempDir != "" {
+		detail["suggested_temp_dir"] = rel.SuggestedTempDir
+	}
+	for _, s := range storage {
+		if s.Name == "downloads_dir" || s.Name == "temp_dir" {
+			detail[s.Name] = s.Path
+		}
+	}
+	setTempCmd := func(dir string) string {
+		if !isSafeHintValue(dir) {
+			return ""
+		}
+		arg := shellQuoteArg("download.temp_dir=" + dir)
+		if serverFlag != "" && isSafeHintValue(serverFlag) {
+			return "amdl config set --server " + shellQuoteArg(serverFlag) + " " + arg
+		}
+		return "amdl config set " + arg
+	}
+	c := check{Name: "storage", Required: false, Detail: detail}
+	switch rel.Recommendation {
+	case "same_volume":
+		c.OK = true
+	case "keep_fast_temp":
+		c.OK = true
+		c.Hint = "downloads_dir and temp_dir are on different volumes, but temp_dir is faster (or local vs network downloads); keeping them separate is recommended"
+	case "move_temp_same_disk":
+		c.OK = false
+		if cmd := setTempCmd(rel.SuggestedTempDir); cmd != "" {
+			c.Hint = "downloads_dir and temp_dir are on different volumes/mounts of the same physical disk, causing unnecessary copies; move temp_dir to the Downloads volume: " + cmd
+		} else {
+			c.Hint = "downloads_dir and temp_dir are on different volumes/mounts of the same physical disk, causing unnecessary copies; move temp_dir onto the Downloads volume"
+		}
+	case "move_temp_to_downloads":
+		c.OK = false
+		if cmd := setTempCmd(rel.SuggestedTempDir); cmd != "" {
+			c.Hint = "downloads_dir and temp_dir are on different volumes with comparable speed; move temp_dir to the Downloads volume for instant atomic moves: " + cmd
+		} else {
+			c.Hint = "downloads_dir and temp_dir are on different volumes with comparable speed; move temp_dir onto the Downloads volume for instant atomic moves"
+		}
+	case "cross_volume_untested":
+		c.OK = true
+		c.Hint = "downloads_dir and temp_dir are on different volumes (finished tracks will copy instead of rename); test disk speed in Settings or POST /api/v1/system/storage-probe to check whether moving temp_dir helps"
+	default:
+		return nil
+	}
+	return &c
+}
+
+func isSafeHintValue(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// shellQuoteArg quotes a CLI argument without enabling shell expansion
+// (POSIX single-quoting on Unix; plain quoting on Windows where '%' and '"'
+// are neutralized).
+func shellQuoteArg(s string) string {
+	safe := true
+	for i := range len(s) {
+		c := s[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+			c == '/' || c == '.' || c == '_' || c == '-' || c == '=' || c == ':') {
+			safe = false
+			break
+		}
+	}
+	if safe {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// simulateCheck warns that the server only pretends to download: records and
+// jobs complete, but no file is written. It is never required.
+func simulateCheck() check {
+	return check{Name: "simulate", Detail: map[string]any{"simulate": true},
+		Hint: "simulate mode is on: downloads finish without writing any file; turn it off with amdl config set simulate.enabled=false"}
+}
+
+// localCheck describes this machine's local files and service; it is never
+// required.
+func localCheck(dirs local.Dirs) check {
+	st := local.Inspect(dirs)
+	c := check{Name: "local", OK: true, Detail: map[string]any{
+		"data_dir":   dirs.ServerDir(),
+		"database":   st.DatabasePath,
+		"configured": st.Configured,
+	}}
+	if st, err := service.Query(); err == nil {
+		c.Detail["service"] = st
+	}
+	return c
+}

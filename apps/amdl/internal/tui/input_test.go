@@ -1,0 +1,180 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"amdl/internal/client"
+	"amdl/internal/domain"
+)
+
+func TestPanelsOpenBelowThePrompt(t *testing.T) {
+	t.Parallel()
+	m := sample(t)
+	before := strings.Split(stripANSI(render(m, 100)), "\n")
+	withResults(m)
+	after := strings.Split(stripANSI(render(m, 100)), "\n")
+	row := func(lines []string) int {
+		for i, l := range lines {
+			if strings.HasPrefix(l, "╭") {
+				return i
+			}
+		}
+		return -1
+	}
+	if row(before) < 0 || row(before) != row(after) {
+		t.Errorf("the prompt moved from row %d to %d when the results opened", row(before), row(after))
+	}
+	if !strings.Contains(strings.Join(after[row(after):], "\n"), "search · igor") {
+		t.Error("the results open below the prompt")
+	}
+}
+
+func TestLinksAreTakenFromALine(t *testing.T) {
+	t.Parallel()
+	got := linksIn("https://music.apple.com/us/album/a/1, https://music.apple.com/cn/album/b/2 igor")
+	if len(got) != 2 || got[1] != "https://music.apple.com/cn/album/b/2" {
+		t.Errorf("links = %v", got)
+	}
+	if linksIn("tyler igor") != nil {
+		t.Error("plain text has no links")
+	}
+	got = linksIn("isrc:tw-k97-03-00503, https://music.apple.com/cn/song/x/1; isrc:JP:JPP302300157 isrc:bad")
+	want := []string{"isrc:TWK970300503", "https://music.apple.com/cn/song/x/1", "isrc:jp:JPP302300157"}
+	if len(got) != len(want) {
+		t.Fatalf("linksIn = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("linksIn[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestQuitNeedsCtrlCTwice(t *testing.T) {
+	t.Parallel()
+	m := sample(t)
+	ctrlC := tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+	m.onKey(ctrlC)
+	if m.quitHint.IsZero() || m.ctx.Err() != nil {
+		t.Fatal("the first ctrl+c only warns")
+	}
+	if s := stripANSI(m.status(40)); !strings.Contains(s, "ctrl+c again") || lipgloss.Width(m.status(40)) > 40 {
+		t.Errorf("the warning fits a narrow footer: %q", s)
+	}
+	m.onKey(ctrlC)
+	if m.ctx.Err() == nil {
+		t.Error("the second ctrl+c quits")
+	}
+}
+
+func typeText(m *model, s string) {
+	for _, r := range s {
+		m.onKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+}
+
+func TestMenuRunsOrCompletesTheChosenCommand(t *testing.T) {
+	t.Parallel()
+	m := sample(t)
+	typeText(m, "/jo")
+	if out := stripANSI(render(m, 100)); !strings.Contains(out, "▸ /jobs") {
+		t.Fatalf("the menu marks its choice:\n%s", out)
+	}
+	m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.busy == "" || m.input.Value() != "" {
+		t.Errorf("enter runs /jobs: busy %q, prompt %q", m.busy, m.input.Value())
+	}
+	m.busy = ""
+	typeText(m, "/ca")
+	m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if got := m.input.Value(); got != "/cancel " {
+		t.Errorf("enter completes a command that needs an argument, prompt %q", got)
+	}
+}
+
+func TestAMistypedCodeKeepsTheLogin(t *testing.T) {
+	t.Parallel()
+	m := sample(t)
+	m.panel = panelLogin
+	m.loginSt.step, m.loginSt.loginID = "waiting", "login_1"
+	m.onLogin(loginMsg{err: &client.APIError{Status: 400, Code: "invalid_request", Message: "a two-step code is six digits"}})
+	if m.loginSt.step != "code" || m.loginSt.loginID != "login_1" || m.panel != panelLogin {
+		t.Fatalf("after a mistyped code: step %q, login %q, panel %v", m.loginSt.step, m.loginSt.loginID, m.panel)
+	}
+	m.onLogin(loginMsg{err: &client.APIError{Status: 401, Code: "authentication_failed", Message: "wrong code"}})
+	if m.loginSt.loginID != "" || m.panel == panelLogin {
+		t.Fatal("a refused code still waits for another")
+	}
+}
+
+func TestEscDropsASearchInFlight(t *testing.T) {
+	t.Parallel()
+	m := sample(t)
+	typeText(m, "igor")
+	m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	gen := m.reqGen
+	m.onKey(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.busy != "" {
+		t.Errorf("esc stops waiting, busy %q", m.busy)
+	}
+	m.update(searchMsg{gen: gen, term: "igor"})
+	if m.panel == panelResults {
+		t.Error("results that arrive after esc stay closed")
+	}
+}
+
+// The terminal's own cursor sits right after the prompt's "> ", wherever the
+// prompt is, so an input method composes in place.
+func TestCursorSitsInThePrompt(t *testing.T) {
+	t.Parallel()
+	m := sample(t)
+	check := func(name string, w int) {
+		t.Helper()
+		m.width = w
+		v := m.View()
+		if v.Cursor == nil {
+			t.Fatalf("%s: no cursor", name)
+		}
+		lines := strings.Split(stripANSI(v.Content), "\n")
+		y, x := v.Cursor.Position.Y, v.Cursor.Position.X
+		if y < 0 || y >= len(lines) {
+			t.Fatalf("%s: cursor row %d of %d lines", name, y, len(lines))
+		}
+		line := []rune(lines[y])
+		want := strings.Index(lines[y], "> ")
+		if want < 0 {
+			t.Fatalf("%s: cursor row %d is %q, not the prompt", name, y, lines[y])
+		}
+		want = lipgloss.Width(lines[y][:want]) + 2 + lipgloss.Width(m.input.Value())
+		if x != want {
+			t.Errorf("%s: cursor at column %d, want %d in %q", name, x, want, string(line))
+		}
+	}
+	check("cards", 100)
+	typeText(m, "igor")
+	check("typed", 100)
+	withResults(m)
+	check("results open", 100)
+	check("no border", 30)
+	m.headerDone = false
+	check("banner still live", 100)
+}
+
+// /jobs lists jobs this session has not seen by session numbers too, so
+// /retry takes what it shows; a job with failed tracks counts them.
+func TestListedJobsTakeTheirNumbers(t *testing.T) {
+	t.Parallel()
+	m := sample(t)
+	old := domain.Job{ID: "job_0dcf5820011d64ff", Status: domain.JobFailed, Title: "Old Album", TotalItems: 12, CompletedItems: 4, FailedItems: 8}
+	out := stripANSI(m.jobTable([]domain.Job{old}))
+	if !strings.Contains(out, "#3") || !strings.Contains(out, "4/12 ✗8") {
+		t.Errorf("table %q", out)
+	}
+	if got := m.jobRef("3"); got != old.ID {
+		t.Errorf("jobRef(3) = %q, want the listed job", got)
+	}
+}

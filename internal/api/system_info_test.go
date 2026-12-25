@@ -1,0 +1,173 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"amdl/internal/buildinfo"
+	"amdl/internal/config"
+	"amdl/internal/events"
+	"amdl/internal/jobs"
+	"amdl/internal/logging"
+)
+
+func TestSystemInfo(t *testing.T) {
+	t.Parallel()
+	store := openStore(t)
+	cfg := config.Default()
+	cfg.Simulate.Enabled = true
+	cfg.Catalog.MotionArtworkEnabled = false
+	cfg.Catalog.DefaultStorefront = "jp"
+	cfg.Download.MaxParallelDownloads = 4
+	cfg.Download.DownloadsDir = t.TempDir()
+	cfg.Download.TempDir = filepath.Join(t.TempDir(), "missing")
+	cfg.Server.Listen = "0.0.0.0:19090"
+	cfg.Database.Path = "data/test/amdl.db"
+	cfg.Logging.BufferSize = 321
+	cfg.Catalog.Language = "ja-JP"
+	cfg.Catalog.MaxParallelRequests = 7
+
+	hub := events.NewHub()
+	// Never started, so the admitted job stays in the queue.
+	manager := jobs.NewManager(store, hub, stubProcessor{}, 2, quietLogger)
+	if resp := manager.SubmitBatch(context.Background(), []string{"album|us|1"}, nil); resp.Accepted != 1 {
+		t.Fatalf("submit: %+v", resp.Results)
+	}
+	server := newServer(t, Deps{Config: config.NewStore(cfg), Store: store, Hub: hub, Manager: manager})
+	server.now = func() time.Time { return buildinfo.StartedAt.Add(90*time.Second + 600*time.Millisecond) }
+
+	rec := requestJSON(t, server.Routes(), http.MethodGet, "/api/v1/system", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body.String())
+	}
+	for _, secret := range []string{"wrapper-user", "wrapper-secret", "wrapper-query-secret", "frag"} {
+		if strings.Contains(rec.Body.String(), secret) {
+			t.Fatalf("body exposes %q: %s", secret, rec.Body.String())
+		}
+	}
+	var got struct {
+		Version              string         `json:"version"`
+		Commit               *string        `json:"commit"`
+		BuildDate            *string        `json:"build_date"`
+		GoVersion            string         `json:"go_version"`
+		OS                   string         `json:"os"`
+		Arch                 string         `json:"arch"`
+		StartedAt            time.Time      `json:"started_at"`
+		UptimeSeconds        int64          `json:"uptime_seconds"`
+		Simulate             bool           `json:"simulate"`
+		MotionArtworkEnabled *bool          `json:"motion_artwork_enabled"`
+		DefaultStorefront    *string        `json:"default_storefront"`
+		RawJobs              map[string]int `json:"jobs"`
+		RawPools             map[string]int `json:"pools"`
+		Startup              map[string]any `json:"startup"`
+		Storage              []struct {
+			Name       string  `json:"name"`
+			Path       string  `json:"path"`
+			FreeBytes  *uint64 `json:"free_bytes"`
+			TotalBytes *uint64 `json:"total_bytes"`
+			Error      string  `json:"error"`
+		} `json:"storage"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Version != "dev" || got.Commit == nil || got.BuildDate == nil {
+		t.Errorf("build = %q commit %v date %v, want dev with commit and build_date present", got.Version, got.Commit, got.BuildDate)
+	}
+	if got.GoVersion != runtime.Version() || got.OS != runtime.GOOS || got.Arch != runtime.GOARCH {
+		t.Errorf("runtime = %s %s/%s", got.GoVersion, got.OS, got.Arch)
+	}
+	if !got.StartedAt.Equal(buildinfo.StartedAt) || got.UptimeSeconds != 90 {
+		t.Errorf("started_at = %v, uptime = %d; want %v and 90", got.StartedAt, got.UptimeSeconds, buildinfo.StartedAt)
+	}
+	if !got.Simulate || got.MotionArtworkEnabled == nil || *got.MotionArtworkEnabled {
+		t.Errorf("simulate %v, motion %v; want true, false", got.Simulate, got.MotionArtworkEnabled)
+	}
+	if got.DefaultStorefront == nil || *got.DefaultStorefront != "jp" {
+		t.Errorf("default_storefront = %v, want jp", got.DefaultStorefront)
+	}
+	wantJobs := map[string]int{"workers": 2, "active": 0, "queue_depth": 1, "queue_capacity": 256, "recovery_backlog": 0}
+	if !equalCounts(got.RawJobs, wantJobs) {
+		t.Errorf("jobs = %v, want %v", got.RawJobs, wantJobs)
+	}
+	wantPools := map[string]int{"downloads": 4, "decrypts": config.MaxParallelDecrypts, "wrapper_requests": config.MaxParallelWrapperRequests}
+	if !equalCounts(got.RawPools, wantPools) {
+		t.Errorf("pools = %v, want %v", got.RawPools, wantPools)
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An in-memory store has no config file; a relative database path is
+	// reported against the working directory.
+	wantStartup := map[string]any{
+		"config_path": "", "listen": "0.0.0.0:19090",
+		"database_path": filepath.Join(wd, "data", "test", "amdl.db"), "log_buffer_size": float64(321),
+		"catalog_language": "ja-JP", "max_parallel_requests": float64(7),
+	}
+	if !reflect.DeepEqual(got.Startup, wantStartup) {
+		t.Errorf("startup = %v, want %v", got.Startup, wantStartup)
+	}
+	if len(got.Storage) != 2 || got.Storage[0].Name != "downloads_dir" || got.Storage[1].Name != "temp_dir" {
+		t.Fatalf("storage = %+v, want downloads_dir and temp_dir", got.Storage)
+	}
+	downloads, temp := got.Storage[0], got.Storage[1]
+	if downloads.Path != cfg.Download.DownloadsDir || temp.Path != cfg.Download.TempDir {
+		t.Errorf("storage paths = %q, %q", downloads.Path, temp.Path)
+	}
+	switch runtime.GOOS {
+	case "linux", "darwin", "freebsd":
+		if downloads.Error != "" || downloads.FreeBytes == nil || downloads.TotalBytes == nil ||
+			*downloads.TotalBytes == 0 || *downloads.FreeBytes > *downloads.TotalBytes {
+			t.Errorf("downloads_dir = %+v, want free <= total, both set", downloads)
+		}
+	default:
+		if downloads.Error == "" || downloads.FreeBytes != nil {
+			t.Errorf("downloads_dir = %+v, want the unsupported error", downloads)
+		}
+	}
+	if temp.Error == "" || temp.FreeBytes != nil || temp.TotalBytes != nil {
+		t.Errorf("missing temp_dir = %+v, want an error and no byte counts", temp)
+	}
+}
+
+func equalCounts(got, want map[string]int) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for k, v := range want {
+		if n, ok := got[k]; !ok || n != v {
+			return false
+		}
+	}
+	return true
+}
+
+// With logging.buffer_size 0 the log store keeps no history, so both log
+// routes report the feature as unavailable instead of an always-empty page.
+func TestLogRoutesWithoutRetention(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.Logging.Console = false
+	cfg.Logging.BufferSize = 0
+	system, err := logging.New(cfg.Logging)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := newServer(t, Deps{Config: config.NewStore(cfg), Logger: system.Logger, Logging: system})
+	for _, path := range []string{"/api/v1/logs", "/api/v1/logs/stream"} {
+		rec := requestJSON(t, server.Routes(), http.MethodGet, path, "")
+		assertErrorCode(t, rec, http.StatusServiceUnavailable, CodeFeatureUnavailable)
+		if !strings.Contains(rec.Body.String(), "logging.buffer_size") {
+			t.Errorf("%s: message does not name logging.buffer_size: %s", path, rec.Body.String())
+		}
+	}
+}

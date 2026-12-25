@@ -1,0 +1,62 @@
+name: Bug report
+description: Report a problem in AMDL (screenshots welcome)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! **Never paste secrets** (`media-user-token`, Apple ID passwords, 2FA codes, or cookies).
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Briefly describe the problem — you can paste screenshots directly here.
+      placeholder: Describe what went wrong or drop a screenshot...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where are you seeing this?
+      options:
+        - Desktop App
+        - Web Console
+        - CLI / Server (amdl)
+        - Website / Docs
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Docker
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Version, logs, or extra details
+      description: Optional. Share your version, steps if non-obvious, or logs (redact any credentials).
+      placeholder: Optional — leave blank if the summary/screenshot already shows the issue.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: intake_automation
+    attributes:
+      label: Automated issue triage
+      description: Optional. By default, AMDL's automated triage bot investigates new issues and posts PR/release status updates. Check below to opt out and wait directly for a human maintainer.
+      options:
+        - label: "Do not track this issue with automated triage (`intake: paused`)"
+          required: false

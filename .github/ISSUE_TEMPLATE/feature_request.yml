@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest a new feature or improvement for AMDL
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement! Please search existing issues first to see if it's already tracked.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: Describe the problem you're facing and how you'd like AMDL to behave (screenshots or examples welcome).
+      placeholder: Describe your use case or idea...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does this apply?
+      multiple: true
+      options:
+        - Desktop App
+        - Web Console
+        - CLI / Server (amdl)
+        - Docker / Packaging
+        - Website / Docs
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional. Related links, workarounds, or references.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: intake_automation
+    attributes:
+      label: Automated issue triage
+      description: Optional. By default, AMDL's automated triage bot investigates new issues and posts PR/release status updates. Check below to opt out and wait directly for a human maintainer.
+      options:
+        - label: "Do not track this issue with automated triage (`intake: paused`)"
+          required: false

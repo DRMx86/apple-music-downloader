@@ -1,0 +1,29 @@
+# amdl serve seeds runtime settings into amdl.db and non-default bootstrap
+# keys into config.yaml, listens on server.listen, stops cleanly (exit 0) on
+# an interrupt, and starts again on the state it left without needing --init.
+[windows] skip 'stops the server with an interrupt'
+freeport ADDR
+exec amdl serve --config cfg/config.yaml --hooks cfg/hooks.yaml --no-console --init server.listen=$ADDR --init simulate.enabled=true &srv&
+waithealthy http://$ADDR
+exec amdl --server http://$ADDR system get
+stdout '"simulate":true'
+exec amdl --server http://$ADDR jobs list
+stdout '"downloads":\[\]'
+kill -INT srv
+wait srv
+stdout 'amdl backend listening'
+stdout 'shutdown complete'
+grep 'listen: "?'$ADDR'"?' cfg/config.yaml
+! grep 'simulate:' cfg/config.yaml
+
+# The second start reads server.listen from cfg/config.yaml and simulate.enabled
+# from amdl.db; no --init needed.
+exec amdl serve --config cfg/config.yaml --hooks cfg/hooks.yaml --no-console &again&
+waithealthy http://$ADDR
+exec amdl --server http://$ADDR system get
+stdout '"simulate":true'
+exec amdl --server http://$ADDR jobs list
+stdout '"downloads":\[\]'
+kill -INT again
+wait again
+stdout 'shutdown complete'

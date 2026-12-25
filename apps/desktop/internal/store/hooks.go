@@ -1,0 +1,199 @@
+package store
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"amdl/apps/desktop/locales"
+	"amdl/internal/client"
+)
+
+// HookTest is the last test of one webhook.
+type HookTest struct {
+	seq     uint64
+	Running bool
+	client.HookTest
+	At time.Time
+}
+
+// The empty name owns the master switch. Independent entries may be
+// edited concurrently, but a list read must not undo any of those edits.
+func (s *Store) beginHookWrite(name string) uint64 {
+	if s.hookWrites == nil {
+		s.hookWrites = make(map[string]uint64)
+	}
+	s.hookRevision++
+	s.hookWrites[name] = s.hookRevision
+	return s.hookRevision
+}
+
+func (s *Store) finishHookWrite(name string, seq uint64) bool {
+	if s.hookWrites[name] != seq {
+		return false
+	}
+	delete(s.hookWrites, name)
+	return true
+}
+
+// WatchHookRuns subscribes the sidebar without loading other settings.
+func (s *Store) WatchHookRuns() {
+	sv := &s.Server
+	if !s.Config.Restarting && len(s.hookWrites) == 0 && (sv.Hooks == nil && sv.HooksErr == "" || sv.dirtyDomains&DomainHooks != 0) {
+		s.fetchServerDomains(DomainHooks, false)
+	}
+}
+
+// RefreshHooks triggers an immediate re-read of hooks from the backend.
+func (s *Store) RefreshHooks() {
+	s.refreshServerDomains(DomainHooks)
+}
+
+// SetHooksEnabled sets hooks.yaml's master switch.
+func (s *Store) SetHooksEnabled(on bool) {
+	c, ctx := s.client, s.ctx
+	if c == nil {
+		return
+	}
+	if h := s.Server.Hooks; h != nil {
+		h.Enabled = on
+		s.markDirty(DirtyHooks | DirtyServer)
+	}
+	seq := s.beginHookWrite("")
+	go func() {
+		h, err := c.SetHooksEnabled(ctx, on)
+		s.postIf(ctx, func() {
+			if !s.finishHookWrite("", seq) {
+				return
+			}
+			if err != nil {
+				s.setNotice(locales.StoreHooksDidNotChange(Reason(err)), true)
+				s.refreshServer()
+				return
+			}
+			// Publish the acknowledgement without replacing entries that
+			// may have been edited independently while the PUT was out.
+			if current := s.Server.Hooks; current != nil {
+				h.Entries = current.Entries
+				h.ActiveRuns = current.ActiveRuns
+			}
+			s.Server.Hooks = &h
+			s.Server.HooksErr = ""
+			s.markDirty(DirtyHooks | DirtyServer)
+		})
+	}()
+}
+
+// PutHook writes the webhook name, then calls done on the UI thread with
+// the backend's reason when it refused, "" when it took the write.
+func (s *Store) PutHook(name string, w client.HookWrite, done func(reason string)) {
+	c, ctx := s.client, s.ctx
+	if c == nil {
+		return
+	}
+	seq := s.beginHookWrite(name)
+	go func() {
+		e, err := c.PutHook(ctx, name, w)
+		s.postIf(ctx, func() {
+			if !s.finishHookWrite(name, seq) {
+				return
+			}
+			if err != nil {
+				done(Reason(err))
+				return
+			}
+			h := s.Server.Hooks
+			if h == nil {
+				h = &client.Hooks{}
+				s.Server.Hooks = h
+			}
+			s.Server.HooksErr = ""
+			if i := slices.IndexFunc(h.Entries, func(x client.HookEntry) bool { return x.Name == name }); i >= 0 {
+				h.Entries[i] = e
+			} else {
+				h.Entries = append(h.Entries, e)
+			}
+			s.markDirty(DirtyHooks | DirtyServer)
+			done("")
+		})
+	}()
+}
+
+// SwitchHook turns the webhook name on or off, shown at once.
+func (s *Store) SwitchHook(name string, on bool) {
+	if h := s.Server.Hooks; h != nil {
+		if i := slices.IndexFunc(h.Entries, func(x client.HookEntry) bool { return x.Name == name }); i >= 0 {
+			h.Entries[i].Enabled = on
+			s.markDirty(DirtyHooks | DirtyServer)
+		}
+	}
+	s.PutHook(name, client.HookWrite{Enabled: &on}, func(reason string) {
+		if reason != "" {
+			s.setNotice(locales.StoreHookDidNotChange(name, reason), true)
+			s.refreshServer()
+		}
+	})
+}
+
+// DeleteHook removes the webhook name.
+func (s *Store) DeleteHook(name string) {
+	c, ctx := s.client, s.ctx
+	if c == nil {
+		return
+	}
+	seq := s.beginHookWrite(name)
+	go func() {
+		err := c.DeleteHook(ctx, name)
+		s.postIf(ctx, func() {
+			if !s.finishHookWrite(name, seq) {
+				return
+			}
+			if err != nil {
+				s.setNotice(locales.StoreHookNotDeleted(name, Reason(err)), true)
+				return
+			}
+			if h := s.Server.Hooks; h != nil {
+				h.Entries = slices.DeleteFunc(h.Entries, func(x client.HookEntry) bool { return x.Name == name })
+			}
+			s.Server.HooksErr = ""
+			delete(s.HookTests, name)
+			s.markDirty(DirtyHooks | DirtyServer)
+			s.setNotice(locales.StoreDeletedItem(name), false)
+		})
+	}()
+}
+
+// TestHook sends the webhook name once; HookTests holds the outcome.
+func (s *Store) TestHook(name string) {
+	c, ctx := s.client, s.ctx
+	if c == nil || s.HookTests[name].Running {
+		return
+	}
+	if s.HookTests == nil {
+		s.HookTests = map[string]HookTest{}
+	}
+	s.requestSeq++
+	seq := s.requestSeq
+	s.HookTests[name] = HookTest{seq: seq, Running: true, At: s.now()}
+	s.markDirty(DirtyHooks)
+	go func() {
+		// The backend bounds the send itself (up to 120 s); leave headroom for the answer.
+		wait, cancel := context.WithTimeout(ctx, client.HookActionWait)
+		defer cancel()
+		r, err := c.TestHook(wait, name)
+		if err != nil {
+			r = client.HookTest{Error: Reason(err)}
+		}
+		s.postIf(ctx, func() {
+			if s.HookTests[name].seq != seq {
+				return
+			}
+			s.HookTests[name] = HookTest{HookTest: r, At: s.now()}
+			s.markDirty(DirtyHooks)
+			if !r.Succeeded {
+				// The row has room for the start of the reason only.
+				s.setNotice(locales.StoreHookTestFailed(name, r.Error), true)
+			}
+		})
+	}()
+}

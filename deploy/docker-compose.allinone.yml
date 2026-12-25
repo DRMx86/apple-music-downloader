@@ -1,0 +1,90 @@
+# Single-container deployment (now identical to deploy/docker-compose.yml).
+# AMDL runs Apple Music provisioning, login, and FairPlay decryption natively in
+# pure Go — no external wrapper container, no native-lite runtime, no QEMU, no
+# /dev/kvm, and no --privileged flag. Works on both linux/amd64 and linux/arm64
+# NAS hosts (Synology DSM, Unraid, TrueNAS, Raspberry Pi, Debian/Ubuntu).
+#
+#   docker compose -f docker-compose.allinone.yml up -d
+#
+# After starting, open http://<nas-ip>:18080/console/ and sign in on the
+# Account page. Signed-in Apple Music accounts and FairPlay key cache persist
+# under ./data/db across container upgrades.
+services:
+  amdl:
+    # Prebuilt multi-arch (linux/amd64 + linux/arm64) pure-Go Alpine image from
+    # GHCR. :latest-allinone is kept as an alias of :latest so existing NAS
+    # installations upgrade seamlessly.
+    image: ghcr.io/amdl-web/apple-music-downloader:latest-allinone
+    # To build locally from source on the NAS (works with Synology DSM's
+    # classic docker build without Buildx), uncomment the block below and run
+    # from deploy/:
+    # build:
+    #   context: ..
+    #   dockerfile: deploy/server/Dockerfile
+    #   args:
+    #     GOPROXY: "https://goproxy.cn,direct"
+    #     ALPINE_MIRROR: "https://mirrors.tuna.tsinghua.edu.cn/alpine"
+    container_name: amdl-allinone
+    restart: unless-stopped
+    # Matches amdl's bounded shutdown (~105 s worst case) so active downloads
+    # stop cleanly instead of receiving SIGKILL.
+    stop_grace_period: 2m
+    ports:
+      - "18080:18080"
+    # Ownership option 1 (default): set PUID/PGID to the host uid/gid that owns
+    # the downloads directory. The entrypoint re-owns configs, db (including
+    # accounts, keys, and usertoken), and tmp, then drops privileges via su-exec.
+    environment:
+      TZ: "UTC"
+      # PUID: "1000"
+      # PGID: "1000"
+    # Ownership option 2 (Synology DSM shared-folder ACLs): comment out PUID /
+    # PGID above and uncomment user + group_add below so the process keeps the
+    # Synology administrators group (gid 101). Pre-create and chown configs,
+    # data/db, and data/tmp to 1026:100 on the host first.
+    # user: "1026:100"
+    # group_add:
+    #   - "101"
+    volumes:
+      - ./configs:/app/configs
+      # Persists amdl.db, signed-in Apple Music accounts (accounts/), FairPlay
+      # key cache (keys/), and media-user-tokens (usertoken/). Keep on SSD/NVMe
+      # when available.
+      - ./data/db:/app/data/db
+      # Scratch directory for resumable encrypted chunks and flattened staging
+      # files. Placing this on an NVMe volume keeps HDD music pools quiet.
+      - ./data/tmp:/app/data/tmp
+      # Final music library output (for example /volume1/music/amdl on DSM).
+      - ./data/downloads:/app/data/downloads
+
+  # Optional Cloudflare WARP SOCKS5/HTTP proxy sidecar for cloud/VPS hosts whose
+  # datacenter IPs receive 503 or rate limits from amp-api.music.apple.com.
+  # Start alongside the all-in-one backend with:
+  #   docker compose -f docker-compose.allinone.yml --profile warp up -d
+  # Wait ~15 s for `docker compose -f docker-compose.allinone.yml --profile warp ps`
+  # to show amdl-warp healthy, then set Settings > Jobs > Catalog proxy
+  # (catalog.proxy) to "socks5://warp:1080", click Test, and click Save.
+  # Port 1080 stays internal to the Compose network. Note: amdl itself remains
+  # unprivileged; only this optional warp sidecar needs NET_ADMIN and /dev/net/tun
+  # (on hosts without /dev/net/tun, point catalog.proxy at an external proxy).
+  # On a public VPS, change amdl's ports to "127.0.0.1:18080:18080" behind an
+  # authenticated reverse proxy or SSH tunnel. See docs/deployment.md.
+  warp:
+    image: caomingjun/warp:latest
+    container_name: amdl-warp
+    profiles: ["warp"]
+    restart: unless-stopped
+    device_cgroup_rules:
+      - "c 10:200 rwm"
+    environment:
+      WARP_SLEEP: "5"
+      # WARP_LICENSE_KEY: "" # optional WARP+ license key
+    cap_add:
+      - MKNOD
+      - AUDIT_WRITE
+      - NET_ADMIN
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv4.conf.all.src_valid_mark=1
+    volumes:
+      - ./data/warp:/var/lib/cloudflare-warp

@@ -1,0 +1,357 @@
+{
+  "meta": {
+    "title": "AMDL — Apple Music 下载工具",
+    "description": "把 Apple Music 里的音乐存进本地曲库，保留无损音质、专辑封面、曲目标签和同步歌词。在线体验 AMDL，或下载 macOS、Windows、Linux 版。",
+    "ogAlt": "AMDL 与从 Tycho《Dive》封套中抽出的唱片"
+  },
+  "ui": {
+    "skip": "跳至主要内容",
+    "nav": "主导航",
+    "sections": "菜单",
+    "theme": "颜色主题",
+    "themes": {
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    },
+    "github": "GitHub 仓库",
+    "otherLang": "English",
+    "otherLangLabel": "Switch to English",
+    "copy": "复制代码",
+    "copied": "已复制",
+    "home": "返回页面顶部",
+    "copyError": "复制失败，请选中命令手动复制。"
+  },
+  "nav": {
+    "tour": "产品演示",
+    "formats": "功能",
+    "install": "下载",
+    "docs": "文档"
+  },
+  "hero": {
+    "title": "把 Apple Music\n存进本地曲库",
+    "lead": "无损 ALAC 或 FLAC，保留封面、标签和同步歌词。",
+    "demo": "在线体验",
+    "download": "下载 AMDL",
+    "note": "下载需要有效的 Apple Music 订阅。"
+  },
+  "tour": {
+    "title": "探索 AMDL",
+    "try": "在浏览器里试用 AMDL",
+    "shots": [
+      {
+        "tab": "搜索",
+        "caption": "搜艺人、贴链接，或用 ISRC 找到特定录音。",
+        "alt": "AMDL 搜索结果中的 Tycho 专辑与歌曲"
+      },
+      {
+        "tab": "专辑",
+        "caption": "48 首 ALAC 用时 6.34 秒 · 649.5 MB · 双账号，2 Gbps 网络",
+        "alt": "原声带的 48 首歌已全部下载，逐首显示保存状态"
+      },
+      {
+        "tab": "队列",
+        "caption": "边下边听，在侧栏控制播放。",
+        "alt": "下载队列与侧栏迷你播放器"
+      },
+      {
+        "tab": "歌词",
+        "caption": "歌词随歌声逐字点亮，部分曲目还可显示翻译和罗马音。",
+        "alt": "YOASOBI《アイドル》的逐字歌词"
+      },
+      {
+        "tab": "空间音频",
+        "caption": "在三维声场里，看每个声音从哪里来、往哪里去。",
+        "alt": "羊文学《Burning》播放时的 15 个音频对象"
+      },
+      {
+        "tab": "MV",
+        "caption": "保存 MV 和字幕，片源支持时可选 HDR 或杜比视界。",
+        "alt": "宽屏播放器里的 YOASOBI《祝福》"
+      }
+    ]
+  },
+  "formats": {
+    "title": "功能",
+    "skip": "跳至下载",
+    "quality": "无损音质最高可达",
+    "selection": "4 张专辑 · 48 首歌",
+    "home": "家里的 NAS",
+    "tracks": "8 首歌",
+    "sound": {
+      "tab": "音质",
+      "title": "听清每个细节",
+      "rows": [
+        [
+          "无损",
+          "保留原始 ALAC，或无损转换为 FLAC。"
+        ],
+        [
+          "优先级",
+          "自定无损、杜比全景声和 AAC 的优先顺序。"
+        ],
+        [
+          "校验",
+          "下载时检查音频数据，写入前再核对文件结构。"
+        ],
+        [
+          "响度",
+          "按单曲或整张专辑写入 ReplayGain 标签。"
+        ]
+      ],
+      "guide": "了解音频处理",
+      "short": "音质"
+    },
+    "catalog": {
+      "tab": "下载",
+      "title": "一次收齐整张专辑",
+      "rows": [
+        [
+          "查找",
+          "搜艺人、粘贴链接，或用 ISRC 锁定某个版本。"
+        ],
+        [
+          "批量",
+          "从单曲到整张歌单，支持专辑、电台和艺人作品。"
+        ],
+        [
+          "账号",
+          "按商店地区匹配账号，支持双重认证。"
+        ],
+        [
+          "队列",
+          "并行下载，随时调整顺序，断点续传或重试。"
+        ]
+      ],
+      "guide": "查看下载流程",
+      "short": "下载"
+    },
+    "player": {
+      "tab": "播放",
+      "title": "走进声音里",
+      "rows": [
+        [
+          "播放",
+          "边下边听，切换在线音源和本地文件。"
+        ],
+        [
+          "空间音频",
+          "旋转三维声场，观察每个声音的位置和轨迹。"
+        ],
+        [
+          "音乐视频",
+          "按片源选 HDR、杜比视界和字幕，支持小窗播放。"
+        ],
+        [
+          "外观",
+          "切换主题和壁纸，让播放器跟随专辑色彩。"
+        ]
+      ],
+      "guide": "在线体验播放器",
+      "short": "播放"
+    },
+    "extras": {
+      "tab": "歌词与封面",
+      "title": "每个字都跟得上",
+      "rows": [
+        [
+          "同步",
+          "逐行或逐字高亮，可选翻译和罗马音。"
+        ],
+        [
+          "保存",
+          "把歌词写进音频，或另存为 LRC、TTML。"
+        ],
+        [
+          "封面",
+          "嵌入小图，另存最高 5000 像素的高清原图。"
+        ],
+        [
+          "动态",
+          "有动态封面时，可保存方形和竖版 MP4。"
+        ]
+      ],
+      "guide": "了解歌词与封面",
+      "short": "歌词"
+    },
+    "files": {
+      "tab": "整理",
+      "title": "曲库有自己的秩序",
+      "rows": [
+        [
+          "目录",
+          "按艺人、专辑和碟号分层，歌单与电台单独存放。"
+        ],
+        [
+          "去重",
+          "专辑和单曲共用一份文件，其他音质可并存。"
+        ],
+        [
+          "规则",
+          "自定义文件名和标签，用已有曲目预览结果。"
+        ],
+        [
+          "维护",
+          "检查磁盘文件，补齐缺失曲目，迁移旧版曲库。"
+        ]
+      ],
+      "guide": "自定义处理规则",
+      "short": "整理"
+    },
+    "sync": {
+      "tab": "同步",
+      "title": "加一首，存一整张",
+      "rows": [
+        [
+          "资料库",
+          "按账号同步 Apple Music 里的歌曲和歌单。"
+        ],
+        [
+          "自动下载",
+          "开启后，新增一首歌就会下载所在的整张专辑。"
+        ],
+        [
+          "媒体库",
+          "下载后自动刷新 Plex、Jellyfin、Emby 或 Navidrome。"
+        ],
+        [
+          "通知",
+          "通过 Telegram、Bark 等通知你，也能运行脚本。"
+        ]
+      ],
+      "guide": "设置自动化",
+      "short": "同步"
+    },
+    "connect": {
+      "tab": "接入",
+      "title": "让工具接手",
+      "rows": [
+        [
+          "网页",
+          "在浏览器本地运行，或用控制台管理远程服务。"
+        ],
+        [
+          "终端",
+          "用交互式界面操作，或在脚本里读取 CLI 的 JSON。"
+        ],
+        [
+          "接口",
+          "通过 HTTP API 提交任务，用 SSE 跟踪进度。"
+        ],
+        [
+          "助手",
+          "接入 MCP，让 AI 搜专辑、查音质、管理队列。"
+        ]
+      ],
+      "guide": "查看命令与 MCP",
+      "short": "接入"
+    }
+  },
+  "install": {
+    "title": "下载 AMDL",
+    "tabsLabel": "安装方式",
+    "tabs": {
+      "desktop": "桌面端",
+      "cli": "命令行",
+      "docker": "Docker / NAS",
+      "web": "网页版"
+    },
+    "installer": "安装版",
+    "portable": "便携版",
+    "desktop": "打开 AMDL，登录 Apple ID，选择保存音乐的文件夹。",
+    "notes": "macOS 版已通过 Apple 公证，Windows 安装包未签名。",
+    "releases": "全部版本",
+    "guide": "安装指南",
+    "cli": [
+      "安装命令行工具",
+      "启动后台服务",
+      "登录 Apple ID",
+      "检查运行状态"
+    ],
+    "docker": [
+      "获取 Compose 文件",
+      "启动容器"
+    ],
+    "console": "打开[本机控制台](http://localhost:18080/console/)，在「设置 › 账号」登录。",
+    "web": "直接在浏览器运行 AMDL。Chromium 可保存到文件夹，其他浏览器按任务下载 ZIP。",
+    "host": "自行部署网页版"
+  },
+  "apps": {
+    "title": "更多使用方式",
+    "console": "网页控制台",
+    "terminal": "命令行和终端界面",
+    "hooks": "自动化钩子",
+    "agents": {
+      "tools": "全部 84 项 MCP 能力",
+      "groups": {
+        "catalog": "曲库与音质",
+        "jobs": "下载任务",
+        "library": "本地曲库记录",
+        "apple": "Apple Music 资料库",
+        "system": "服务与账号"
+      },
+      "config": "连接名为 nas 的服务器的配置示例",
+      "doc": "MCP 指南"
+    }
+  },
+  "benchmarks": {
+    "title": "引擎实测",
+    "more": "查看测试条件与结果",
+    "items": {
+      "mux": {
+        "title": "封装与校验",
+        "meta": "12 秒 ALAC · 24-bit / 48 kHz · Ryzen 9 9900X",
+        "bars": {
+          "old": "历史 FFmpeg + 落盘回读",
+          "new": "纯 Go + 内存逐包校验"
+        }
+      },
+      "native": {
+        "title": "冷启动",
+        "meta": "启动耗时中位数 · 下载四张专辑时的内存峰值",
+        "bars": {
+          "bootOld": "历史 v1 容器冷启动（9900X）",
+          "bootNew": "纯 Go 单二进制冷启动（9900X）",
+          "rssOld": "4 整专 3.94 GiB 峰值内存（QEMU / v2.1）",
+          "rssNew": "4 整专 3.94 GiB 峰值内存（纯 Go）"
+        }
+      },
+      "cdn": {
+        "title": "高解析度传输",
+        "meta": "单路传输与四路并发分段下载对比",
+        "bars": {
+          "trackOld": "164 MiB 单曲（单流下载）",
+          "trackNew": "164 MiB 单曲（4 路 Range + 对冲）",
+          "albumOld": "311 MiB 3 曲专辑（单流下载）",
+          "albumNew": "311 MiB 3 曲专辑（4 路 Range + 对冲）"
+        }
+      },
+      "sqlite": {
+        "title": "曲库查询",
+        "meta": "13.3 万条记录 · SQLite 表结构 v9 与 v10 对比",
+        "bars": {
+          "keyOld": "canonical_key 查重（Schema v9）",
+          "keyNew": "canonical_key 查重（Schema v10）",
+          "jobsOld": "ListJobs 前 50 条（Schema v9）",
+          "jobsNew": "ListJobs 前 50 条（Schema v10）"
+        }
+      }
+    }
+  },
+  "footer": {
+    "docs": {
+      "title": "文档",
+      "install": "安装指南",
+      "deployment": "部署指南",
+      "upgrade": "升级至 2.0"
+    },
+    "project": {
+      "title": "项目",
+      "github": "GitHub",
+      "releases": "版本发布",
+      "license": "AGPL-3.0 许可证",
+      "docs": "文档目录"
+    },
+    "legal": "基于 AGPL-3.0 许可证开源。AMDL 与 Apple 无任何关联，亦未获其认可。"
+  }
+}

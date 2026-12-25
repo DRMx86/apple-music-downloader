@@ -1,0 +1,507 @@
+package store
+
+import (
+	"context"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/SyngUp/amcore-hiro-go/ampapi"
+
+	"amdl/apps/desktop/locales"
+	"amdl/internal/client"
+	"amdl/internal/config"
+	"amdl/internal/domain"
+)
+
+// Omnibox is home's one field: pasted Apple Music links become
+// downloads to preview and start, anything else searches the list.
+type Omnibox struct {
+	// Text is what the field holds.
+	Text string
+	// Links are the Apple Music links in Text, in order, without repeats.
+	Links []*Link
+	// Submitting is set while a submit is under way, and SubmitSince is
+	// when it left.
+	Submitting  bool
+	SubmitSince time.Time
+	// Result is the outcome of the last submit, or nil.
+	Result *domain.BatchSubmitResponse
+
+	cache map[string]*Link
+	gen   int
+}
+
+func (o *Omnibox) reset() {
+	*o = Omnibox{cache: map[string]*Link{}}
+}
+
+// Query is the search text: Text when it holds no link.
+func (o *Omnibox) Query() string {
+	if len(o.Links) > 0 {
+		return ""
+	}
+	return strings.TrimSpace(o.Text)
+}
+
+// LinkState is how far a link's preview has come.
+type LinkState int
+
+// Link states.
+const (
+	LinkPending LinkState = iota
+	LinkReady
+	// LinkUnsupported: the backend parsed the link but does not download its type.
+	LinkUnsupported
+	LinkFailed
+)
+
+// Link is one pasted link and its preview.
+type Link struct {
+	URL    string
+	State  LinkState
+	Lookup client.Lookup
+	// Err says why the preview failed.
+	Err string
+	// ErrCode is the backend API error code when the preview failed (e.g.
+	// "catalog_not_found", "upstream_timeout"), or "" for transport errors.
+	ErrCode string
+
+	lookingUp bool
+}
+
+// linkPattern finds Apple Music links and isrc: tokens in pasted text.
+var linkPattern = regexp.MustCompile(`(?i)https?://(?:[a-z0-9-]+\.)*music\.apple\.com/[^\s"'<>]+|\bisrc:(?:[a-z]{2}:)?[a-z]{2}-?[a-z0-9]{3}-?\d{2}-?\d{5}\b`)
+
+// ParsedISRC is one normalized isrc: input ("isrc:USUG11901472" or
+// "isrc:jp:JPP302300157"), parsed via amcore-hiro-go/ampapi without pulling the
+// backend catalog/wrapper packages into desktop and js/wasm builds.
+type ParsedISRC struct {
+	Raw        string
+	Storefront string
+	ISRC       string
+}
+
+// Canonical returns the normalized isrc: string (uppercase 12-character ISRC,
+// lowercase storefront when present, no hyphens).
+func (p ParsedISRC) Canonical() string {
+	if p.Storefront != "" {
+		return "isrc:" + p.Storefront + ":" + p.ISRC
+	}
+	return "isrc:" + p.ISRC
+}
+
+func parseISRC(raw string) (ParsedISRC, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if sf, code, ok := ampapi.ParseISRC(trimmed); ok {
+		return ParsedISRC{Raw: trimmed, Storefront: sf, ISRC: code}, true
+	}
+	return ParsedISRC{}, false
+}
+
+// StandaloneISRC reports whether text is a single standalone isrc: input
+// (surrounding whitespace allowed, nothing else) and returns its parsed value.
+// Standalone ISRCs search the catalog so every matching edition is shown;
+// multiple ISRCs or mixed links stay in batch link mode.
+func StandaloneISRC(text string) (ParsedISRC, bool) {
+	return parseISRC(text)
+}
+
+// FindLinks returns the Apple Music links and isrc: inputs in text, in order,
+// without repeats.
+func FindLinks(text string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range linkPattern.FindAllString(text, -1) {
+		m = strings.TrimRight(m, ".,;)")
+		if parsed, ok := parseISRC(m); ok {
+			m = parsed.Canonical()
+		}
+		if !seen[m] {
+			seen[m] = true
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// lookupDelay waits for typing to pause before links are looked up.
+const lookupDelay = 300 * time.Millisecond
+
+// SetOmniText changes the field's text, finds its links and looks up the new
+// ones once typing pauses.
+func (s *Store) SetOmniText(text string) {
+	o := &s.Omni
+	if text == o.Text {
+		return
+	}
+	o.Text = text
+	o.Result = nil
+	// Keep failures on screen only while their URL remains in the field.
+	// Removing and re-pasting a URL must still start a fresh lookup.
+	visible := make(map[string]*Link, len(o.Links))
+	for _, l := range o.Links {
+		visible[l.URL] = l
+	}
+	o.Links = nil
+	s.markDirty(DirtyOmni)
+	pending := false
+	if _, singleISRC := StandaloneISRC(text); !singleISRC {
+		for _, u := range FindLinks(text) {
+			l := visible[u]
+			if l == nil {
+				l = o.cache[u]
+			}
+			if l == nil {
+				l = &Link{URL: u}
+			}
+			if l.State == LinkPending && !l.lookingUp {
+				pending = true
+			}
+			o.Links = append(o.Links, l)
+		}
+	}
+	if !pending || s.client == nil {
+		return
+	}
+	o.gen++
+	gen, c, ctx := o.gen, s.client, s.ctx
+	s.after(lookupDelay, func() {
+		s.postIf(ctx, func() {
+			if s.Omni.gen != gen {
+				return // the text changed again; that change looks them up
+			}
+			for _, l := range s.Omni.Links {
+				if l.State == LinkPending {
+					s.lookup(ctx, c, l)
+				}
+			}
+		})
+	})
+}
+
+// RetryLink resets a failed link matching url to LinkPending, clears Err, and
+// starts a fresh lookup immediately without waiting for lookupDelay.
+func (s *Store) RetryLink(url string) {
+	if s.client == nil || s.ctx == nil {
+		return
+	}
+	for _, l := range s.Omni.Links {
+		if l.URL != url || l.State != LinkFailed {
+			continue
+		}
+		l.State = LinkPending
+		l.Err = ""
+		l.ErrCode = ""
+		s.markDirty(DirtyOmni)
+		s.lookup(s.ctx, s.client, l)
+		return
+	}
+}
+
+func (s *Store) requeuePendingLinks() {
+	if s.client == nil || s.ctx == nil {
+		return
+	}
+	for _, l := range s.Omni.Links {
+		if l.State == LinkPending {
+			s.lookup(s.ctx, s.client, l)
+		}
+	}
+}
+
+func (s *Store) lookup(ctx context.Context, c *client.Client, l *Link) {
+	if l.State != LinkPending || l.lookingUp {
+		return
+	}
+	// Manual retries and delayed lookups share the same in-flight entry.
+	s.Omni.cache[l.URL] = l
+	l.lookingUp = true
+	go func() {
+		res, err := c.Lookup(ctx, l.URL)
+		s.postIf(ctx, func() {
+			l.lookingUp = false
+			switch {
+			case err == nil:
+				l.State, l.Lookup, l.Err, l.ErrCode = LinkReady, res, "", ""
+			case client.ErrorCode(err) == "invalid_request":
+				l.State, l.Err, l.ErrCode = LinkUnsupported, Reason(err), "invalid_request"
+			default:
+				l.State, l.Err, l.ErrCode = LinkFailed, Reason(err), client.ErrorCode(err)
+				if s.Omni.cache[l.URL] == l {
+					delete(s.Omni.cache, l.URL)
+				}
+			}
+			s.markDirty(DirtyOmni)
+		})
+	}()
+}
+
+// Running returns the queued or running job that downloads the same thing as
+// the link, or nil. An album's run that takes only songs added one by one
+// is not the album (WantsMore), and neither is the run of one song, whose
+// link names the album it is on.
+func (s *Store) Running(l *Link) *Job {
+	if l.State != LinkReady {
+		return nil
+	}
+	if l.Lookup.Type == "album" && l.Lookup.Resource != nil && WantsMore(s.Latest(l.Lookup.Resource), l.Lookup.TrackCount) {
+		return nil
+	}
+	for _, j := range s.Jobs {
+		if j.Status != domain.JobQueued && j.Status != domain.JobRunning {
+			continue
+		}
+		if j.Type == "song" && l.Lookup.Type == "album" {
+			continue
+		}
+		if t, id, ok := j.link(); ok && t == l.Lookup.Type && id == l.Lookup.ID {
+			return j
+		}
+	}
+	return nil
+}
+
+// jobLinkPattern takes the type and id from a music.apple.com path:
+// /cn/album/name/1858184006, /cn/album/1858184006?i=…, /us/playlist/x/pl.….
+var jobLinkPattern = regexp.MustCompile(`music\.apple\.com/[a-z]{2}/(album|song|playlist|artist|station|music-video)/(?:[^/?#]+/)?([^/?#]+)(?:\?i=(\d+))?`)
+
+func parseLink(u string) (typ, id string, ok bool) {
+	m := jobLinkPattern.FindStringSubmatch(u)
+	if m == nil {
+		return "", "", false
+	}
+	if m[1] == "album" && m[3] != "" {
+		// The backend decides by catalog.album_track_url_mode whether this is
+		// the album or the song; compare the album, which both previews show.
+		return "album", m[2], true
+	}
+	return m[1], m[2], true
+}
+
+// LookupOne previews a dropped link and reports whether the lookup started.
+// The caller checks that the drop is still current before showing errors.
+func (s *Store) LookupOne(url string, then func(client.Lookup, error)) bool {
+	c, ctx := s.client, s.ctx
+	if c == nil {
+		return false
+	}
+	go func() {
+		res, err := c.Lookup(ctx, url)
+		s.postIf(ctx, func() {
+			if then != nil {
+				then(res, err)
+			}
+		})
+	}()
+	return true
+}
+
+// LookupError shows the failure of the current dropped link.
+func (s *Store) LookupError(err error) { s.setNotice(err.Error(), true) }
+
+// ResourceFor is the record mark of what a preview names, with the
+// newest news; nil for none.
+func (s *Store) ResourceFor(l client.Lookup) *domain.ResourceMark {
+	if l.Type == "music-video" && l.Resource == nil {
+		return s.Latest(s.RecordMark(domain.ResourceMusicVideo, l.ID))
+	}
+	return s.Latest(l.Resource)
+}
+
+// RunningID also recognizes an MV run whose resource update arrived
+// before the job snapshot, or which was started without a catalog URL.
+func (s *Store) RunningID(l *Link) string {
+	if l.State == LinkReady && l.Lookup.Type == "music-video" {
+		if m := s.ResourceFor(l.Lookup); m != nil && m.ActiveJobID != "" {
+			return m.ActiveJobID
+		}
+	}
+	if j := s.Running(l); j != nil {
+		return j.ID
+	}
+	return ""
+}
+
+// Held reports whether amdl's record already holds what the preview names:
+// the song downloaded, or the album or playlist whole. A submit of it
+// starts nothing.
+func (s *Store) Held(l *Link) bool {
+	if l.State != LinkReady {
+		return false
+	}
+	mark, _ := MarkOf(s.ResourceFor(l.Lookup), l.Lookup.Type == "song", l.Lookup.TrackCount)
+	return mark == MarkDone
+}
+
+// Startable returns the links a submit would start: previewed, supported,
+// not already running and not already downloaded.
+func (s *Store) Startable() []*Link {
+	var out []*Link
+	for _, l := range s.Omni.Links {
+		if l.State == LinkReady && s.RunningID(l) == "" && !s.Held(l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// Submit starts the startable links with the backend's own settings. When every link
+// is accepted the field clears; otherwise it keeps the text and Result says
+// why each link was refused.
+func (s *Store) Submit() {
+	links := s.Startable()
+	if len(links) == 0 || s.client == nil || s.Omni.Submitting {
+		return
+	}
+	urls := make([]string, len(links))
+	for i, l := range links {
+		urls[i] = l.URL
+	}
+	o := &s.Omni
+	o.Submitting, o.SubmitSince = true, s.now()
+	s.markDirty(DirtyOmni)
+	s.submit(urls, nil, client.SubmitOptions{}, func(res domain.BatchSubmitResponse, err error) {
+		o.Submitting = false
+		o.Result = &res
+		switch {
+		case err != nil && res.Rejected == 0:
+			s.setNotice(err.Error(), true)
+		case res.Rejected == 0:
+			s.setNotice(batchNotice(res), false)
+			o.Text, o.Links, o.Result = "", nil, nil
+		default:
+			s.setNotice(locales.StoreBatchRefused(batchNotice(res), locales.CountLinks(res.Rejected)), res.Accepted == 0)
+		}
+		s.markDirty(DirtyOmni)
+	})
+}
+
+// submit starts urls under overrides (nil: the backend's settings) and opts,
+// adds the jobs it created and hands the outcome to then on the UI thread.
+func (s *Store) submit(urls []string, overrides *config.DownloadOverrides, opts client.SubmitOptions, then func(domain.BatchSubmitResponse, error)) {
+	c, ctx := s.client, s.ctx
+	if c == nil {
+		return
+	}
+	go func() {
+		res, err := c.SubmitWith(ctx, urls, overrides, opts)
+		s.postIf(ctx, func() {
+			s.beginNotifyBatch()
+			for _, r := range res.Results {
+				if r.Job != nil {
+					s.upsert(*r.Job)
+				}
+			}
+			s.endNotifyBatch()
+			s.noteSubmitted(res)
+			then(res, err)
+		})
+	}()
+}
+
+// maxPendingDirectSubmits caps background deep-link submits buffered while a
+// cold-started app is still connecting to its backend.
+const maxPendingDirectSubmits = 16
+
+type directSubmitRequest struct {
+	urls []string
+	then func(domain.BatchSubmitResponse, error)
+}
+
+// ShareNotice sets an in-app toast notice for an external share / deep-link
+// action.
+func (s *Store) ShareNotice(text string, failed bool) { s.setNotice(text, failed) }
+
+// SubmitDirect submits urls directly under the backend's default settings
+// without disturbing the home omnibox text. When called during cold start
+// before Connect attaches a backend client, the request is buffered and
+// flushed automatically as soon as Connect runs.
+func (s *Store) SubmitDirect(urls []string, then func(domain.BatchSubmitResponse, error)) {
+	cleaned := make([]string, 0, len(urls))
+	for _, u := range urls {
+		if trimmed := strings.TrimSpace(u); trimmed != "" {
+			cleaned = append(cleaned, trimmed)
+		}
+	}
+	if len(cleaned) == 0 {
+		return
+	}
+	if s.client == nil {
+		if len(s.pendingDirectSubmits) >= maxPendingDirectSubmits {
+			copy(s.pendingDirectSubmits, s.pendingDirectSubmits[1:])
+			s.pendingDirectSubmits[len(s.pendingDirectSubmits)-1] = directSubmitRequest{urls: cleaned, then: then}
+			return
+		}
+		s.pendingDirectSubmits = append(s.pendingDirectSubmits, directSubmitRequest{urls: cleaned, then: then})
+		return
+	}
+	s.submitDirect(cleaned, then)
+}
+
+// FailPendingDirectSubmits drains any buffered SubmitDirect requests with err
+// when the backend failed to start during cold launch.
+func (s *Store) FailPendingDirectSubmits(err error) {
+	if len(s.pendingDirectSubmits) == 0 {
+		return
+	}
+	pending := s.pendingDirectSubmits
+	s.pendingDirectSubmits = nil
+	if err != nil {
+		s.setNotice(err.Error(), true)
+	}
+	for _, req := range pending {
+		if req.then != nil {
+			req.then(domain.BatchSubmitResponse{}, err)
+		}
+	}
+}
+
+func (s *Store) submitDirect(urls []string, then func(domain.BatchSubmitResponse, error)) {
+	s.submit(urls, nil, client.SubmitOptions{}, func(res domain.BatchSubmitResponse, err error) {
+		switch {
+		case err != nil && res.Accepted == 0 && res.Rejected == 0:
+			s.setNotice(err.Error(), true)
+		case res.Rejected == 0:
+			s.setNotice(batchNotice(res), false)
+		case res.AllDuplicates():
+			s.setNotice(locales.NotifyShareAlreadyQueuedTitle(), false)
+		default:
+			s.setNotice(locales.StoreBatchRefused(batchNotice(res), locales.CountLinks(res.Rejected)), res.Accepted == 0)
+		}
+		if then != nil {
+			then(res, err)
+		}
+	})
+}
+
+// BatchNotice formats a human-readable summary of a batch submit's accepted,
+// pending, and already-downloaded outcomes.
+func BatchNotice(res domain.BatchSubmitResponse) string { return batchNotice(res) }
+
+// batchNotice counts what a submit's taken links became: downloads
+// started, adds waiting for a catalog read, and links already downloaded.
+func batchNotice(res domain.BatchSubmitResponse) string {
+	var started, adding, have int
+	for _, r := range res.Results {
+		switch r.Status {
+		case domain.SubmitAccepted:
+			started++
+		case domain.SubmitPending:
+			adding++
+		case domain.SubmitAlreadyDownloaded:
+			have++
+		}
+	}
+	var parts []string
+	if started > 0 || adding+have == 0 {
+		parts = append(parts, locales.StoreBatchStarted(locales.CountDownloads(started)))
+	}
+	if adding > 0 {
+		parts = append(parts, locales.StoreBatchAdding(locales.CountLinks(adding)))
+	}
+	if have > 0 {
+		parts = append(parts, locales.StoreBatchAlreadyDownloaded(locales.CountLinks(have)))
+	}
+	return strings.Join(parts, ", ")
+}

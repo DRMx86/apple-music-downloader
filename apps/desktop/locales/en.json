@@ -1,0 +1,4565 @@
+{
+  "@@locale": "en",
+  "mygo.appDescription": "Download music from Apple Music",
+  "actionCancel": "Cancel",
+  "actionClose": "Close",
+  "actionDone": "Done",
+  "actionDelete": "Delete",
+  "actionRemove": "Remove",
+  "actionDiscard": "Discard",
+  "actionRetry": "Retry",
+  "actionTryAgain": "Try again",
+  "actionPause": "Pause",
+  "actionResume": "Resume",
+  "actionDownload": "Download",
+  "actionDownloadAgain": "Download again",
+  "actionAdd": "Add",
+  "actionApply": "Apply",
+  "actionApplyEllipsis": "Apply…",
+  "actionSave": "Save",
+  "actionRevert": "Revert",
+  "actionClear": "Clear",
+  "actionCopyLink": "Copy link",
+  "actionCopyPath": "Copy path",
+  "actionCopied": "Copied",
+  "actionStart": "Start",
+  "actionRestart": "Restart",
+  "actionRestarting": "Restarting…",
+  "actionSkip": "Skip",
+  "actionReplaceEllipsis": "Replace…",
+  "actionChooseEllipsis": "Choose…",
+  "actionChangeEllipsis": "Change…",
+  "actionLogIn": "Log in",
+  "actionLoggingIn": "Logging in…",
+  "actionLogOut": "Log out",
+  "actionLogOutEllipsis": "Log out…",
+  "actionVerify": "Verify",
+  "actionVerifying": "Verifying…",
+  "actionStartOver": "Start over",
+  "actionStartOverEllipsis": "Start over…",
+  "actionBack": "Back",
+  "actionMoreActions": "More actions",
+  "actionShowMore": "Show more",
+  "actionOpenAMDL": "Open AMDL",
+  "actionDetails": "Details",
+  "actionReleases": "Releases",
+  "actionReleaseNotes": "Release notes",
+  "actionOpenRelease": "Open release",
+  "actionCheckSetup": "Check setup",
+  "actionTestConnection": "Test connection",
+  "actionTesting": "Testing…",
+  "actionTest": "Test",
+  "actionReload": "Reload",
+  "actionReloading": "Reloading…",
+  "actionOpenAgain": "Open again",
+  "actionRevealFinder": "Reveal in Finder",
+  "actionShowExplorer": "Show in Explorer",
+  "actionShowFolder": "Show in folder",
+  "navHome": "Home",
+  "navQueue": "Queue",
+  "navLibrary": "Library",
+  "navSettings": "Settings",
+  "navResults": "Results",
+  "navLinks": "Links",
+  "sidebarHide": "Hide the sidebar",
+  "sidebarShow": "Show the sidebar",
+  "sidebarMenuView": "View",
+  "sidebarMenuHide": "Hide Sidebar",
+  "sidebarMenuShow": "Show Sidebar",
+  "menuCheckForUpdates": "Check for Updates…",
+  "menuSettings": "Settings…",
+  "menuInstallCLI": "Install Command-Line Tool…",
+  "menuUninstallCLI": "Uninstall Command-Line Tool…",
+  "settingsCLITitle": "Command-line tool",
+  "settingsCLINotInstalled": "Make the amdl command available in your terminal",
+  "settingsCLIInstalled": "Installed at {path}",
+  "settingsCLINeedsPath": "Installed; add {dir} to PATH",
+  "settingsCLIShadowed": "Active amdl is {path}",
+  "settingsCLIConflict": "{path} belongs to another installation",
+  "settingsCLITranslocated": "Move AMDL to Applications first",
+  "settingsCLIMissingStub": "Only available in packaged builds",
+  "settingsCLIInstall": "Install",
+  "settingsCLIInstalling": "Installing…",
+  "settingsCLIUninstall": "Uninstall",
+  "settingsCLIUninstalling": "Removing…",
+  "settingsCLIReplace": "Replace",
+  "settingsCLICopyPath": "Copy PATH",
+  "sidebarThisComputer": "This computer",
+  "sidebarNotConnected": "Not connected",
+  "sidebarSetUp": "Set up",
+  "sidebarLive": "Live",
+  "sidebarShared": "Shared",
+  "sidebarDidNotStart": "Did not start",
+  "sidebarStarting": "Starting…",
+  "sidebarOffline": "Offline",
+  "sidebarConnecting": "Connecting…",
+  "sidebarAccountNeedsLogin": "Account needs login",
+  "sidebarCheck": "Check",
+  "sidebarConnectionSettings": "Connection settings",
+  "sidebarUpdateAvailable": "Update available",
+  "sidebarUpdateReady": "Update ready",
+  "sidebarRestartForVersion": "Restart for v{version}",
+  "@sidebarRestartForVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "sidebarDownloadingNow": "Downloading now",
+  "sidebarAlbumsRunning": "{count, plural, one {# album active} other {# albums active}}",
+  "@sidebarAlbumsRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarJobsRunning": "{count} active",
+  "@sidebarJobsRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarAlbumsQueued": "{total} total · {count} queued",
+  "@sidebarAlbumsQueued": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarJobsQueued": "{total} total · {count} queued",
+  "@sidebarJobsQueued": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarAlbumsDone": "{total} total · {count} done",
+  "@sidebarAlbumsDone": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarJobsDone": "{total} total · {count} done",
+  "@sidebarJobsDone": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarTracksProgress": "{done} of {total}",
+  "@sidebarTracksProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "toastLookingUpLink": "Looking up the link…",
+  "appCannotStart": "AMDL cannot start",
+  "dialogDownloadFolder": "Download folder",
+  "trayDownloads": "Downloads",
+  "trayTooltipQueued": "AMDL · {count} queued",
+  "@trayTooltipQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayTooltipDownloading": "AMDL · {running} downloading · {done} of {total} tracks",
+  "@trayTooltipDownloading": {
+    "placeholders": {
+      "running": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "trayKeepAwakeReason": "Downloading music",
+  "notifyDownloadFailedTitle": "Download failed",
+  "notifyDownloadFailedFallback": "{failed} of {total} tracks failed.",
+  "@notifyDownloadFailedFallback": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyDownloadedTitle": "Downloaded · {count, plural, one {# track} other {# tracks}}",
+  "@notifyDownloadedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyDownloadedTitleWithSize": "Downloaded · {count, plural, one {# track} other {# tracks}} · {size}",
+  "@notifyDownloadedTitleWithSize": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyQueueDoneTitle": "Queue complete",
+  "notifyQueueAllDoneBody": "All queued downloads finished.",
+  "notifyQueueDoneJobsBody": "Queue complete · {count, plural, one {# download} other {# downloads}} finished.",
+  "@notifyQueueDoneJobsBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyQueuePartialFailedBody": "Queue complete · {failed, plural, one {# download} other {# downloads}} failed.",
+  "@notifyQueuePartialFailedBody": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyQueueFailedBody": "{failed, plural, one {# download} other {# downloads}} failed.",
+  "@notifyQueueFailedBody": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "notifyShareStartedTitle": "Download started",
+  "notifyShareAlreadyDownloadedTitle": "Already downloaded",
+  "notifyShareAlreadyQueuedTitle": "Already in queue",
+  "notifyShareFailedTitle": "Could not start download",
+  "notifyShareNoLinkBody": "No Apple Music link found.",
+  "panelToday": "Today",
+  "panelTracksUnit": "tracks",
+  "panelDownloadsFinished": "{count, plural, one {# download finished} other {# downloads finished}}",
+  "@panelDownloadsFinished": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "panelDisk": "Disk",
+  "panelServerDisk": "Server disk",
+  "panelFreeUnit": "{unit} free",
+  "@panelFreeUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "panelPasteLink": "Paste link {shortcut}",
+  "@panelPasteLink": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "panelAllDone": "All done",
+  "panelDownloading": "downloading",
+  "panelQueued": "queued",
+  "panelServerLive": "Server live",
+  "panelServerOffline": "Server offline",
+  "panelLocalLive": "Local live",
+  "panelLocalOffline": "Local offline",
+  "panelTimeLeft": "{remaining} left",
+  "@panelTimeLeft": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "panelFailedToday": "{count} failed today",
+  "@panelFailedToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "panelQueuedLower": "queued",
+  "countTracks": "{count, plural, one {# track} other {# tracks}}",
+  "@countTracks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countAlbums": "{count, plural, one {# album} other {# albums}}",
+  "@countAlbums": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countSongs": "{count, plural, one {# song} other {# songs}}",
+  "@countSongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countPlaylists": "{count, plural, one {# playlist} other {# playlists}}",
+  "@countPlaylists": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countArtists": "{count, plural, one {# artist} other {# artists}}",
+  "@countArtists": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countStations": "{count, plural, one {# station} other {# stations}}",
+  "@countStations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countMusicVideos": "{count, plural, one {# music video} other {# music videos}}",
+  "@countMusicVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countLinks": "{count, plural, one {# link} other {# links}}",
+  "@countLinks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countRecords": "{count, plural, one {# record} other {# records}}",
+  "@countRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countDownloads": "{count, plural, one {# download} other {# downloads}}",
+  "@countDownloads": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countJobs": "{count, plural, one {# job} other {# jobs}}",
+  "@countJobs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countReleases": "{count, plural, one {# release} other {# releases}}",
+  "@countReleases": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countReleasesPlus": "{count}+ releases",
+  "@countReleasesPlus": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countSinglesAndEPs": "{count, plural, one {1 single or EP} other {# singles & EPs}}",
+  "@countSinglesAndEPs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countLiveAlbums": "{count, plural, one {# live album} other {# live albums}}",
+  "@countLiveAlbums": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countCompilations": "{count, plural, one {# compilation} other {# compilations}}",
+  "@countCompilations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countAppearances": "{count, plural, one {# appearance} other {# appearances}}",
+  "@countAppearances": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countAccounts": "{count} accounts",
+  "@countAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kindAlbum": "Album",
+  "kindSingle": "Single",
+  "kindEP": "EP",
+  "kindLive": "Live",
+  "kindCompilation": "Compilation",
+  "kindPlaylist": "Playlist",
+  "kindSong": "Song",
+  "kindArtist": "Artist",
+  "kindStation": "Station",
+  "qualityHiResLossless": "Hi-Res Lossless",
+  "qualityHiRes": "Hi-Res",
+  "qualityLossless": "Lossless",
+  "qualityDolbyAtmos": "Dolby Atmos",
+  "qualityAtmos": "Atmos",
+  "qualityAACClassic": "AAC Classic",
+  "qualityAACBinaural": "AAC binaural",
+  "qualityAACDownmix": "AAC downmix",
+  "timeJustNow": "just now",
+  "timeMinutesAgo": "{n} min ago",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgo": "{n} h ago",
+  "@timeHoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeTodayAt": "today {clock}",
+  "@timeTodayAt": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "timeYesterdayAt": "yesterday {clock}",
+  "@timeYesterdayAt": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "timeRemainingSec": "~{n} s",
+  "@timeRemainingSec": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeRemainingMin": "~{n} min",
+  "@timeRemainingMin": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeRemainingHour": "~{n} h",
+  "@timeRemainingHour": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "timeUptimeMin": "{n} min",
+  "@timeUptimeMin": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeUptimeHour": "{n} h",
+  "@timeUptimeHour": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timeUptimeDay": "{n} days",
+  "@timeUptimeDay": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "homePlaceholder": "Paste links or search Apple Music",
+  "homeDropToDownload": "Drop to download",
+  "homeFieldHeight": "Field height",
+  "homeClearField": "Clear the field",
+  "homeTooLongTitle": "Too long to search",
+  "homeTooLongBody": "Search looks at the first {max} characters.",
+  "@homeTooLongBody": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "homeRegionLabel": "Region",
+  "linkOpen": "Open {title}",
+  "@linkOpen": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "linkOpenInLibrary": "Open {title} in library",
+  "@linkOpenInLibrary": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "linkOpenInLibraryTip": "Open to view or download again",
+  "linkRemove": "Remove {title}",
+  "@linkRemove": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "linkNotConnected": "Not connected",
+  "linkLookingUp": "Looking up…",
+  "linkNotSupported": "Not supported",
+  "linkNotFound": "Not found",
+  "linkLookupFailed": "Lookup failed",
+  "linkAlreadyRunning": "Already running",
+  "linkInYourLibrary": "In your library",
+  "linkRefused": "Refused",
+  "linkReady": "Ready",
+  "linkMusicVideo": "Music video",
+  "linkNotDownloadable": "Not a downloadable link",
+  "linkCouldNotLookUp": "Could not look it up",
+  "linkSummaryAlreadyRunning": "{count} already running",
+  "@linkSummaryAlreadyRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkSummaryInLibrary": "{count} in your library",
+  "@linkSummaryInLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkSummaryNotSupported": "{count} not supported",
+  "@linkSummaryNotSupported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkSummaryNotFound": "{count} not found",
+  "@linkSummaryNotFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkSummaryNotReady": "{count} not ready",
+  "@linkSummaryNotReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkNothingReady": "Nothing ready to start",
+  "linkStarting": "Starting…",
+  "linkDownloadWithNoun": "Download {noun}",
+  "@linkDownloadWithNoun": {
+    "placeholders": {
+      "noun": {
+        "type": "String"
+      }
+    }
+  },
+  "linkSummaryWithTracks": "{noun} · {tracks}",
+  "@linkSummaryWithTracks": {
+    "placeholders": {
+      "noun": {
+        "type": "String"
+      },
+      "tracks": {
+        "type": "String"
+      }
+    }
+  },
+  "searchOverview": "Overview",
+  "searchGroupAlbums": "Albums",
+  "searchGroupSongs": "Songs",
+  "searchGroupPlaylists": "Playlists",
+  "searchGroupArtists": "Artists",
+  "searchSeeAllGroup": "See all {group}",
+  "@searchSeeAllGroup": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "searchNothingFound": "Nothing found for “{term}”",
+  "@searchNothingFound": {
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "searchNoGroupForTerm": "No {group} for “{term}”",
+  "@searchNoGroupForTerm": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "searchLoadingMore": "Loading more…",
+  "searchCouldNotLoadMore": "Could not load more.",
+  "searchBackToResults": "Back to the results",
+  "searchBackToLinks": "Back to the links",
+  "searchBackToHome": "Back to Home",
+  "searchAppleNoAnswer": "Apple Music did not answer",
+  "artistDefaultName": "Artist",
+  "artistThisArtist": "this artist",
+  "artistNoReleasesIn": "No releases in {shelf}",
+  "@artistNoReleasesIn": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "artistShelfAll": "All",
+  "artistShelfAlbums": "Albums",
+  "artistShelfSingles": "Singles & EPs",
+  "artistShelfLive": "Live",
+  "artistShelfCompilations": "Compilations",
+  "artistShelfAppearsOn": "Appears On",
+  "artistDownloadAlbums": "Download Albums",
+  "artistDownloadSingles": "Download Singles & EPs",
+  "artistDownloadLive": "Download Live",
+  "artistDownloadCompilations": "Download Compilations",
+  "artistDownloadAppearsOn": "Download Appears On",
+  "artistDownloadMusicVideos": "Download Music Videos",
+  "artistDownloadAll": "Download All",
+  "artistConfirmCountTitle": "Download {items} by {name}?",
+  "@artistConfirmCountTitle": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmAllCountTitle": "Download all {items} by {name}?",
+  "@artistConfirmAllCountTitle": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmAlbumsAllTitle": "Download every album by {name}?",
+  "@artistConfirmAlbumsAllTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmAlbumsBody": "Queues only full-length albums from Apple Music's Albums shelf.",
+  "artistConfirmSinglesAllTitle": "Download every single and EP by {name}?",
+  "@artistConfirmSinglesAllTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmSinglesBody": "Queues only releases from Apple Music's Singles & EPs shelf.",
+  "artistConfirmLiveAllTitle": "Download every live album by {name}?",
+  "@artistConfirmLiveAllTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmLiveBody": "Queues only releases from Apple Music's Live shelf.",
+  "artistConfirmCompilationsAllTitle": "Download every compilation by {name}?",
+  "@artistConfirmCompilationsAllTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmCompilationsBody": "Queues only releases from Apple Music's Compilations shelf.",
+  "artistConfirmAppearsOnAllTitle": "Download every appearance by {name}?",
+  "@artistConfirmAppearsOnAllTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmAppearsOnBody": "Queues only releases from Apple Music's Appears On shelf.",
+  "artistConfirmMusicVideosAllTitle": "Download every music video by {name}?",
+  "@artistConfirmMusicVideosAllTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmMusicVideosBody": "Queues all music videos by this artist from Apple Music.",
+  "artistConfirmEverythingTitle": "Download everything by {name}?",
+  "@artistConfirmEverythingTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artistConfirmAllBodyExcluding": "Queues all primary shelves, excluding Appears On.",
+  "artistConfirmAllBodyAll": "Queues all releases from primary shelves.",
+  "tileStartingDownload": "Starting the download of {name}",
+  "@tileStartingDownload": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileInQueueLabel": "{name} is in the queue",
+  "@tileInQueueLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileInQueue": "In the queue",
+  "tilePausedResumeLabel": "{name} is paused: resume",
+  "@tilePausedResumeLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tilePaused": "Paused",
+  "tilePartialLabel": "{name}: {done} of {total} tracks downloaded, download the rest",
+  "@tilePartialLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tilePartialTip": "{done} of {total} downloaded — download the rest",
+  "@tilePartialTip": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tileInLibraryAgainLabel": "{name} is in your library: download again",
+  "@tileInLibraryAgainLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileDownloadItem": "Download {name}",
+  "@tileDownloadItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileOpenItem": "Open {name}",
+  "@tileOpenItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileInLibraryOpenLabel": "In library: open the download",
+  "tileInLibrary": "In library",
+  "tilePausedClickResumeTip": "Paused — click to resume",
+  "tileInQueueOpenLabel": "In the queue: open the download",
+  "tileAddingItem": "Adding {name}",
+  "@tileAddingItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileAddItem": "Add {name}",
+  "@tileAddItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileInLibraryItemLabel": "{name} is in your library",
+  "@tileInLibraryItemLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadSheetTitle": "Download “{name}”",
+  "@downloadSheetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadSheetTitleAgain": "Download “{name}” again",
+  "@downloadSheetTitleAgain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadSheetQuality": "Quality",
+  "downloadSheetInLibrary": "In your library",
+  "downloadSheetMissingTracks": "Missing tracks",
+  "downloadSheetAllTracks": "All tracks",
+  "downloadSheetReplacesFiles": "Replaces the downloaded files.",
+  "queueTabAll": "All",
+  "queueTabActive": "Active · {count}",
+  "@queueTabActive": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTabDone": "Done · {count}",
+  "@queueTabDone": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTabFailed": "Failed · {count}",
+  "@queueTabFailed": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "queueNewestFirst": "Newest first",
+  "queueEarlier": "Earlier",
+  "queueWaitingForWorker": "waiting for a worker",
+  "queueFailedCount": "{count} failed",
+  "@queueFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueCancelledLower": "cancelled",
+  "queueFinishedAt": "finished {clock}",
+  "@queueFinishedAt": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "queueDeleteTitle": "Delete “{name}”?",
+  "@queueDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "queueDeleteBody": "Removes the item and its history; saved files stay on disk.",
+  "queueStatusQueued": "Queued",
+  "queueStatusResolving": "Resolving",
+  "queueStatusDownloading": "Downloading",
+  "queueStatusDecrypting": "Decrypting",
+  "queueStatusTagging": "Tagging",
+  "queueStatusDone": "Done",
+  "queueStatusFailed": "Failed",
+  "queueStatusCancelled": "Cancelled",
+  "queueHeroProgress": "{done} of {tracks}",
+  "@queueHeroProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "tracks": {
+        "type": "String"
+      }
+    }
+  },
+  "queueHeroDownloadingCount": "downloading {count}",
+  "@queueHeroDownloadingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueHeroDecryptingCount": "decrypting {count}",
+  "@queueHeroDecryptingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueHeroResolvingLink": "resolving the link",
+  "queueHeroAvgRate": "avg {rate}",
+  "@queueHeroAvgRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "queueOrderHintMac": "Drag it, or press Option-Up or Option-Down, to change when it runs.",
+  "queueOrderHintOther": "Drag it, or press Alt+Up or Alt+Down, to change when it runs.",
+  "queueOrderActive": "Active",
+  "queueOrderRunningQueued": "{running} running · {queued} queued",
+  "@queueOrderRunningQueued": {
+    "placeholders": {
+      "running": {
+        "type": "int"
+      },
+      "queued": {
+        "type": "int"
+      }
+    }
+  },
+  "queueOrderDownloading": "Downloading",
+  "queueOrderUpNext": "Up next",
+  "queueOrderPosition": "{pos} of {total} in the queue",
+  "@queueOrderPosition": {
+    "placeholders": {
+      "pos": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "recordFailedCount": "{count} failed",
+  "@recordFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordGivenUpCount": "{count} given up",
+  "@recordGivenUpCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordMissingCount": "{count} missing",
+  "@recordMissingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordNotReadYetID": "Not read yet · {id}",
+  "@recordNotReadYetID": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "recordStatusGoneFromApple": "Gone from Apple",
+  "recordStatusNotInRegion": "Not in your region",
+  "recordStatusMissing": "Missing",
+  "recordStatusNotReadYet": "Not read yet",
+  "recordStatusNotDownloaded": "Not downloaded",
+  "recordMenuShowDetails": "Show details",
+  "recordMenuRunNext": "Run next",
+  "recordMenuRunLast": "Run last",
+  "recordMenuRemoveFromAMDL": "Remove from amdl…",
+  "recordRemoveTitle": "Remove “{name}” from amdl?",
+  "@recordRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recordRemoveBody": "The files stay.",
+  "recordDownloadMissing": "Download missing",
+  "recordCouldntAddCount": "Couldn’t add · {count}",
+  "@recordCouldntAddCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordRemoveAddLabel": "Remove this add",
+  "recordQueueCouldNotRead": "The queue could not be read",
+  "latestDownload": "Latest download",
+  "latestDownloadFinished": "Latest download · finished {when}",
+  "@latestDownloadFinished": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "albumDiscNumber": "Disc {disc}",
+  "@albumDiscNumber": {
+    "placeholders": {
+      "disc": {
+        "type": "int"
+      }
+    }
+  },
+  "albumTracksLabel": "Tracks",
+  "albumArtworkLabel": "Artwork",
+  "libraryDownloadedVideos": "Downloaded music videos",
+  "librarySortAdded": "Date added",
+  "librarySortName": "Name",
+  "librarySortArtist": "Artist",
+  "videoFileInfo": "File information",
+  "videoCodec": "Video codec",
+  "videoQuality": "Video quality",
+  "albumFigureSize": "Size",
+  "albumFigureTotalTime": "Elapsed",
+  "albumFigureTracks": "Tracks",
+  "albumFigureSpeed": "Speed",
+  "albumFigureLeft": "Left",
+  "albumFigureLength": "Length",
+  "albumFigureMinUnit": " min",
+  "albumFigureArtists": "Artists",
+  "albumFigureReleased": "Released",
+  "albumReleaseDateShowYear": "Show year only",
+  "albumFigureGenre": "Genre",
+  "albumFigureRegion": "Region",
+  "albumDownloadRest": "Download the rest",
+  "albumDownloadRestLabel": "Download the rest of {name}",
+  "@albumDownloadRestLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "albumDownloadAgainLabel": "Download {name} again",
+  "@albumDownloadAgainLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "albumResumeLabel": "Resume {name}",
+  "@albumResumeLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "albumDeleteDownloadLabel": "Delete this download",
+  "albumRemoveFromAMDLLabel": "Remove from amdl",
+  "trackStateOnDisk": "On disk",
+  "trackStateWaiting": "Waiting",
+  "trackStatePreparing": "Preparing",
+  "trackStateDownload": "Download",
+  "trackStateDecrypt": "Decrypt",
+  "trackStateRemux": "Remux",
+  "trackStateTagging": "Tagging",
+  "trackStateSaving": "Saving",
+  "trackStateWorking": "Working",
+  "trackStateSaved": "Saved",
+  "trackStateALACDamaged": "Source damaged",
+  "trackStateALACPatched": "ALAC patched",
+  "albumBadgeALACDamaged": "ALAC source damage",
+  "albumBadgeALACPatched": "ALAC patched",
+  "trackALACDamageNote": "Apple source: {count, plural, one {# escape frame} other {# escape frames}} damaged ({where}) · patched for decodability, not lossless",
+  "@trackALACDamageNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "trackALACDamageNotePlain": "Apple source: {count, plural, one {# escape frame} other {# escape frames}} damaged · patched for decodability, not lossless",
+  "@trackALACDamageNotePlain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackALACDamageConcealedNote": "Apple source: {count, plural, one {# escape frame} other {# escape frames}} damaged ({where}) · AR24 click concealment applied (lossy, not lossless)",
+  "@trackALACDamageConcealedNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "trackALACDamageConcealedNotePlain": "Apple source: {count, plural, one {# escape frame} other {# escape frames}} damaged · AR24 click concealment applied (lossy, not lossless)",
+  "@trackALACDamageConcealedNotePlain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackALACPatchedNote": "ALAC terminator repaired on {count, plural, one {# packet} other {# packets}} ({where}) · source escape-frame damage unconfirmed",
+  "@trackALACPatchedNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "trackALACPatchedNotePlain": "ALAC terminator repaired on {count, plural, one {# packet} other {# packets}} · source escape-frame damage unconfirmed",
+  "@trackALACPatchedNotePlain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackStateDowngraded": "Downgraded",
+  "trackStateFallback": "Fallback",
+  "albumBadgeDowngradedCodec": "Downgraded · {codec}",
+  "@albumBadgeDowngradedCodec": {
+    "placeholders": {
+      "codec": {
+        "type": "String"
+      }
+    }
+  },
+  "albumBadgeDowngraded": "Quality downgraded",
+  "albumBadgeFallbackCodec": "Fallback · {codec}",
+  "@albumBadgeFallbackCodec": {
+    "placeholders": {
+      "codec": {
+        "type": "String"
+      }
+    }
+  },
+  "albumBadgeFallback": "Codec fallback",
+  "trackCodecDowngradeNote": "Downgraded from {requested} to {actual} — {reason}",
+  "@trackCodecDowngradeNote": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "actual": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "trackCodecDowngradeNotePlain": "Downgraded from {requested} to {actual} (preferred codec unavailable)",
+  "@trackCodecDowngradeNotePlain": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "actual": {
+        "type": "String"
+      }
+    }
+  },
+  "trackCodecFallbackNote": "Fell back from {requested} to {actual} — {reason}",
+  "@trackCodecFallbackNote": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "actual": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "trackCodecFallbackNotePlain": "Fell back from {requested} to {actual}",
+  "@trackCodecFallbackNotePlain": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "actual": {
+        "type": "String"
+      }
+    }
+  },
+  "trackStateNotOffered": "Not offered",
+  "trackStateRightsRestricted": "Rights restricted",
+  "trackStateFailed": "Failed",
+  "trackStateCancelled": "Cancelled",
+  "trackSubRightsRestricted": "Rights or regional restriction",
+  "trackSubRetry": "retry {attempt} of {max}",
+  "@trackSubRetry": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSubCodecRetry": "{quality} → retry {attempt} of {max}",
+  "@trackSubCodecRetry": {
+    "placeholders": {
+      "quality": {
+        "type": "String"
+      },
+      "attempt": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "trackSubFetchingMeta": "fetching metadata, cover, lyrics",
+  "detailResolvingTracks": "Resolving tracks",
+  "detailFinishedCount": "{done} / {total} finished",
+  "@detailFinishedCount": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "detailFinishedCountFailed": "{done} / {total} finished · {failed} failed",
+  "@detailFinishedCountFailed": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "detailFinishedCountRightsRestricted": "{done} / {total} finished · {restricted} rights restricted",
+  "@detailFinishedCountRightsRestricted": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "restricted": {
+        "type": "int"
+      }
+    }
+  },
+  "detailFinishedCountNotOffered": "{done} / {total} finished · {unavailable} not offered",
+  "@detailFinishedCountNotOffered": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "unavailable": {
+        "type": "int"
+      }
+    }
+  },
+  "detailActivity": "Activity",
+  "detailSavedTo": "Saved to",
+  "librarySyncedAgo": "Synced {ago}",
+  "@librarySyncedAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "librarySyncNow": "Sync now",
+  "librarySyncNowLabel": "Sync your Apple Music library",
+  "librarySyncing": "Syncing…",
+  "librarySyncingTitle": "Syncing Apple Music library",
+  "librarySyncingConnecting": "Connecting to Apple Music…",
+  "librarySyncingLists": "Reading your library…",
+  "librarySyncingPages": "Read {pages} pages so far…",
+  "@librarySyncingPages": {
+    "placeholders": {
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "librarySyncingPlaylists": "Syncing playlist tracks ({done} / {total})",
+  "@librarySyncingPlaylists": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "librarySyncingHint": "Items appear here progressively as they sync.",
+  "librarySyncingBanner": "Syncing library",
+  "librarySyncCountPair": "{label} {read}/{total}",
+  "@librarySyncCountPair": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "read": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryLoadingMore": "Loading {loaded} / {total}…",
+  "@libraryLoadingMore": {
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "librarySyncFailedTitle": "Library sync failed",
+  "libraryReasonDisabled": "Turn on Apple Library in Settings → Account.",
+  "libraryReasonNoToken": "Sign in via Settings → Account to browse your library.",
+  "libraryReasonTokenRefused": "Session refused by Apple — sign in again in Account.",
+  "libraryOpenAccountSettings": "Account settings",
+  "libraryCountFiltered": "{shown} of {total}",
+  "@libraryCountFiltered": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnavailable": "Your Apple Music library is not available",
+  "libraryNothingHere": "Nothing here",
+  "libraryNoMatches": "No matches for “{term}”",
+  "@libraryNoMatches": {
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryFilterAlbums": "Filter albums…",
+  "libraryFilterSongs": "Filter songs…",
+  "libraryFilterPlaylists": "Filter playlists…",
+  "libraryFilterMusicVideos": "Filter music videos…",
+  "libraryFilterDefault": "Filter library…",
+  "libraryClearFilter": "Clear filter",
+  "libraryAccountFallback": "Account {n}",
+  "@libraryAccountFallback": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryNoCatalogLink": "No catalog link",
+  "libraryInLibraryBadge": "In Library",
+  "libraryInLibraryOpenLabel": "In Library: open it",
+  "libraryDownloadAllAlbums": "Download all albums",
+  "libraryDownloadAllSongs": "Download all songs",
+  "libraryDownloadAllPlaylists": "Download all playlists",
+  "libraryDownloadAllMusicVideos": "Download all music videos",
+  "libraryDownloadFiltered": "Download filtered",
+  "libraryBulkTitleAlbums": "Download albums from library",
+  "libraryBulkTitleSongs": "Download songs from library",
+  "libraryBulkTitlePlaylists": "Download playlists from library",
+  "libraryBulkTitleMusicVideos": "Download music videos from library",
+  "libraryBulkFilterScope": "Matching “{term}”",
+  "@libraryBulkFilterScope": {
+    "placeholders": {
+      "term": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryBulkChecking": "Checking your library…",
+  "libraryBulkQueueLabel": "To add to queue",
+  "libraryBulkLabelDownloaded": "Already downloaded",
+  "libraryBulkLabelActive": "In queue",
+  "libraryBulkLabelUnavailable": "Unavailable",
+  "libraryBulkNothingToQueue": "Everything downloadable here is already in your library or queue.",
+  "libraryBulkAlbumsNote": "Queues full albums. Switch to Songs to download individual tracks.",
+  "libraryBulkSyncingNote": "Library sync is still running; counts reflect items cached so far.",
+  "libraryBulkConfirm": "Add to queue",
+  "libraryBulkQueueing": "Adding to queue…",
+  "storeLibraryBulkQueued": "Added {items} to the download queue",
+  "@storeLibraryBulkQueued": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "storeLibraryBulkQueuedFailed": "Added {items} to the download queue ({failed} failed)",
+  "@storeLibraryBulkQueuedFailed": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "storeLibraryBulkNone": "Nothing new to add — everything is already downloaded or queued",
+  "storeLibraryBulkFailed": "Could not add {failed} items to the download queue. Check your account session and try again.",
+  "@storeLibraryBulkFailed": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryAdding": "Adding",
+  "libraryAddingEllipsis": "Adding…",
+  "stateStartingBackend": "Starting the backend…",
+  "stateCantReachServer": "Can’t reach the server",
+  "stateCantReachBackend": "Can’t reach the backend",
+  "stateNoAnswerFrom": "No answer from {where}.",
+  "@stateNoAnswerFrom": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "stateThisComputerLower": "this computer",
+  "stateTryingAgainIn": "Trying again in {sec} s.",
+  "@stateTryingAgainIn": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "stateListFromTime": "The list below is from {clock} and may be out of date.",
+  "@stateListFromTime": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "stateChangeServer": "Change server",
+  "stateBackendDidNotStart": "The backend on this computer did not start",
+  "stateNothingDownloading": "Nothing downloading",
+  "stateNewDownload": "New download",
+  "stateSetUpAMDL": "Set up AMDL",
+  "settingsNavStatus": "Status",
+  "settingsNavMusic": "Apple Music",
+  "settingsNavDownloads": "Downloads",
+  "settingsNavMaintenance": "Server & maintenance",
+  "settingsPlaybackStream": "Streaming",
+  "settingsPlaybackOutput": "Sound & transitions",
+  "settingsNavAccount": "Account",
+  "settingsNavQuality": "Quality",
+  "settingsNavFiles": "Storage & files",
+  "settingsNavLyricsArtwork": "Lyrics & artwork",
+  "settingsNavJobs": "Jobs",
+  "settingsNavLibrarySync": "Library sync",
+  "settingsNavHooks": "Hooks",
+  "settingsNavLogging": "Logs",
+  "settingsNavServer": "Server",
+  "settingsNavThisApp": "This app",
+  "settingsNavConnection": "Connection",
+  "settingsNavAppearance": "General",
+  "settingsNavUpdates": "Updates",
+  "settingsNavAbout": "About",
+  "settingsRestartToApply": "Restart to apply {names}",
+  "@settingsRestartToApply": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCouldNotRead": "The settings could not be read: {err}",
+  "@settingsCouldNotRead": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsBuiltIn": "Built in",
+  "settingsStartup": "Startup",
+  "settingsConfigTooltip": "Set at startup; restart to change",
+  "settingsLockedTooltipFile": "Overridden by config.yaml; edit or remove it there to unlock.",
+  "settingsLockedTooltipEnv": "Overridden by an AMDL_* environment variable; unset it and restart to unlock.",
+  "settingsLockedTooltipCLI": "Pinned by a startup flag; restart without it to unlock.",
+  "settingsCantReadFolder": "Can't read this folder: {err}",
+  "@settingsCantReadFolder": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsFreeOfTotal": "{free} free of {total}",
+  "@settingsFreeOfTotal": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSameVolumeAsDownloads": "Same volume as Downloads",
+  "storageSameDiskTitle": "Different volumes on the same physical disk",
+  "storageSameDiskBody": "Extra full copy and double writes with no speed gain — move Temp to Downloads volume.",
+  "storageSameFSBody": "Separate mounts force full copies — share one mount or move Temp to Downloads.",
+  "storageKeepFastTempTitle": "Cross-volume: temporary folder is much faster",
+  "storageKeepFastTempBody": "Keep separate so processing stays fast and Downloads sees one sequential write.",
+  "storageKeepNetworkTempTitle": "Cross-volume: keeping fast local temporary folder",
+  "storageKeepNetworkTempBody": "Keep Temp local so remuxing and tagging avoid extra network round-trips.",
+  "storageMoveToDownloadsTitle": "Cross-volume: consider moving the temporary folder",
+  "storageMoveToDownloadsBody": "Speeds are similar — move Temp to Downloads volume for instant zero-copy moves.",
+  "storageUntestedTitle": "Downloads and temporary folders are on different volumes",
+  "storageUntestedBody": "Cross-volume copies are slower; test speed to decide whether to move Temp.",
+  "storageProbeMetrics": "Temp {tempWrite} write / {tempRead} read · Downloads {dlWrite} write / {dlRead} read",
+  "@storageProbeMetrics": {
+    "placeholders": {
+      "tempWrite": {
+        "type": "String"
+      },
+      "tempRead": {
+        "type": "String"
+      },
+      "dlWrite": {
+        "type": "String"
+      },
+      "dlRead": {
+        "type": "String"
+      }
+    }
+  },
+  "storageProbeActiveNote": "{metrics} (downloads active)",
+  "@storageProbeActiveNote": {
+    "placeholders": {
+      "metrics": {
+        "type": "String"
+      }
+    }
+  },
+  "storageActionTestSpeed": "Test disk speed",
+  "storageActionRetestSpeed": "Re-test speed",
+  "storageActionTesting": "Testing…",
+  "storageActionMoveTemp": "Use same-volume folder…",
+  "storageConfirmMoveTitle": "Move temporary folder to Downloads volume?",
+  "storageConfirmMoveBody": "Enables instant zero-copy moves onto the Downloads volume:",
+  "storageConfirmMoveVerb": "Move temporary folder",
+  "settingsConfigFile": "Configuration",
+  "settingsSavedInDB": "Saved in amdl.db",
+  "settingsReloadFromFile": "Reload configuration",
+  "settingsNoConfigFile": "Changes last until the backend restarts.",
+  "settingsConfigNotUsed": "Configuration could not be reloaded: {err}",
+  "@settingsConfigNotUsed": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsFactVersion": "Version",
+  "settingsFactStarted": "Started",
+  "settingsFactListenAddr": "Listen address",
+  "settingsFactDatabase": "Database",
+  "settingsLogs24h": "24 h",
+  "settingsLogsNoSay": "The backend did not say",
+  "settingsLogsOff": "Off",
+  "settingsLogsBufferZero": "logging.buffer_size is 0",
+  "settingsLogsNoErrors": "No errors",
+  "settingsTracksUnit": "{count, plural, one {track} other {tracks}}",
+  "@settingsTracksUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLogsErrorsUnit": "{count, plural, one {error} other {errors}}",
+  "@settingsLogsErrorsUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLogsLastError": "Last: {msg}",
+  "@settingsLogsLastError": {
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsModeRemote": "A server on my network",
+  "settingsSetupChecks": "Setup checks",
+  "settingsUsingSharedTitle": "Using the backend already running on this computer",
+  "settingsUsingSharedSub": "{shared} · the settings below apply when the app runs the backend itself",
+  "@settingsUsingSharedSub": {
+    "placeholders": {
+      "shared": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsServerAddress": "Server address",
+  "settingsApplyNote": "Applying reconnects; downloads on the server keep going.",
+  "settingsKeepAwakeTitle": "Keep the computer awake while downloading",
+  "settingsKeepAwakeHelp": "Closing a laptop's lid still sleeps it; unfinished downloads pick up again on the next launch.",
+  "settingsThemeLabel": "Theme",
+  "settingsThemeSystem": "System",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsThemePresetLabel": "Color theme",
+  "settingsThemeCustomize": "Customize",
+  "settingsThemeNew": "New theme",
+  "settingsThemeImportJSON": "Import JSON",
+  "settingsThemeCopyJSON": "Copy JSON",
+  "settingsThemeCopied": "Copied",
+  "settingsThemeImported": "Theme imported",
+  "settingsThemeClipboardEmpty": "Clipboard is empty",
+  "settingsThemeInvalidJSON": "Invalid theme JSON",
+  "settingsThemeImportedName": "Imported theme",
+  "settingsThemeNamePlaceholder": "Theme name",
+  "settingsThemeEditDark": "Dark",
+  "settingsThemeEditLight": "Light",
+  "settingsThemeCoreColors": "Core colors",
+  "settingsThemeAdvancedColors": "Advanced colors",
+  "settingsThemeColorCanvas": "Canvas",
+  "settingsThemeColorCards": "Cards",
+  "settingsThemeColorText": "Text",
+  "settingsThemeColorMuted": "Muted",
+  "settingsThemeColorAccent": "Accent",
+  "settingsThemeColorPill": "Action button",
+  "settingsThemeFollowOSAccent": "Use system accent",
+  "settingsThemeColorInk": "Deep ink",
+  "settingsThemeColorSurfaceAlt": "Hover surface",
+  "settingsThemeColorSidebar": "Sidebar",
+  "settingsThemeColorLine": "Border",
+  "settingsThemeColorFaint": "Faint text",
+  "settingsThemeColorOK": "Success",
+  "settingsThemeColorWarn": "Warning",
+  "settingsThemeColorBad": "Danger",
+  "settingsThemeColorSkip": "Skipped",
+  "settingsThemeUnifiedTiles": "Match sidebar icons to accent",
+  "settingsThemeBackground": "Background",
+  "settingsThemeBgNone": "None",
+  "settingsThemeBgImage": "Custom image",
+  "settingsThemeBgAlbum": "Album cover",
+  "settingsThemeImageSource": "Image source",
+  "settingsThemeChooseImage": "Choose image",
+  "settingsThemeUploading": "Uploading…",
+  "settingsThemeClearImage": "Clear",
+  "settingsThemeImageURLPlaceholder": "Paste image URL",
+  "settingsThemeBlur": "Blur",
+  "settingsThemeDim": "Overlay dim",
+  "settingsThemeCardOpacity": "Card opacity",
+  "settingsThemeGlow": "Album ambient glow",
+  "settingsThemeGlowAdaptive": "Adaptive",
+  "settingsThemeGlowSubtle": "Subtle",
+  "settingsThemeGlowOff": "Off",
+  "settingsThemePairingLight": "Light",
+  "settingsThemePairingDark": "Dark",
+  "settingsThemePairingFollow": "Follow selection",
+  "settingsThemeCustomBadge": "Custom",
+  "settingsThemeContrastOK": "Contrast {ratio}:1",
+  "settingsThemeContrastLow": "Low contrast {ratio}:1",
+  "settingsThemeDeleteTitle": "Delete “{name}”?",
+  "@settingsThemeDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsThemeDeleteBody": "This custom theme is permanently removed from your gallery.",
+  "settingsThemeDiscardTitle": "Discard unsaved theme changes?",
+  "settingsThemeDiscardBody": "Your edits in Theme Studio have not been saved yet.",
+  "settingsLanguageLabel": "Language",
+  "settingsLanguageSystem": "Follow system",
+  "settingsFontLabel": "Interface font",
+  "settingsFontSystem": "System",
+  "settingsFontPlex": "IBM Plex",
+  "settingsFontDownloadHelp": "IBM Plex Sans SC & JP ({size} download).",
+  "@settingsFontDownloadHelp": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsFontDownloading": "Downloading…",
+  "settingsFontDownloadingHelp": "Downloading IBM Plex Sans… {downloaded} / {total}",
+  "@settingsFontDownloadingHelp": {
+    "placeholders": {
+      "downloaded": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsFontLoadingHelp": "Loading IBM Plex Sans…",
+  "settingsFontInstalledHelp": "IBM Plex Sans SC & JP installed ({size}).",
+  "@settingsFontInstalledHelp": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsFontSystemDetectedHelp": "IBM Plex Sans SC & JP found on this system.",
+  "settingsNotifyTitle": "Notify when downloads finish or fail",
+  "settingsNotifyMacHelp": "On macOS, only in the packaged app.",
+  "settingsNotifyWebGrantedHelp": "Browser notifications are allowed.",
+  "settingsNotifyWebPromptHelp": "Turn on to allow browser notifications.",
+  "settingsNotifyWebDeniedHelp": "Blocked by browser; allow notifications in site settings.",
+  "settingsNotifyWebInsecureHelp": "Requires HTTPS or localhost for browser notifications.",
+  "settingsNotifyWebUnsupportedHelp": "This browser does not support web notifications.",
+  "aboutDesc": "Downloads music from Apple Music. Free software under the GNU AGPL 3.0.",
+  "aboutLicenses": "Built with MyGo (MIT).",
+  "aboutFontLicense": "JetBrains Mono © 2020 The JetBrains Mono Project Authors, under the SIL Open Font License 1.1.",
+  "aboutPlexFontLicense": "IBM Plex Sans SC/JP © 2017 IBM Corp., under the SIL Open Font License 1.1.",
+  "aboutDataDir": "Data: {path}",
+  "@aboutDataDir": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutWebConsole": "Web console: {url}",
+  "@aboutWebConsole": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldConfirmNamesTitle": "Change how files are named?",
+  "fieldConfirmNamesVerb": "Change names",
+  "fieldConfirmNamesBody": "Saved files keep old names; re-requesting them downloads again.",
+  "fieldConfirmFolderTitle": "Change the downloads folder?",
+  "fieldConfirmFolderVerb": "Change folder",
+  "fieldConfirmFolderBody": "Existing files stay; re-requesting them downloads again.",
+  "fieldSaving": "Saving…",
+  "fieldRangeBetween": "Write a whole number from {min} to {max}.",
+  "@fieldRangeBetween": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "fieldRangeAtLeast": "Write a whole number of at least {min}.",
+  "@fieldRangeAtLeast": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "fieldCustom": "Custom…",
+  "fieldPasteKey": "Paste the key",
+  "fieldNotUsed": "Not used",
+  "fieldOrderInUse": "{pos} of {total} in use",
+  "@fieldOrderInUse": {
+    "placeholders": {
+      "pos": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fieldOrderMoveUp": "Move {label} up",
+  "@fieldOrderMoveUp": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldOrderMoveDown": "Move {label} down",
+  "@fieldOrderMoveDown": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldOrderEnable": "Enable {label}",
+  "@fieldOrderEnable": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldOrderDisable": "Disable {label}",
+  "@fieldOrderDisable": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldOrderHintMac": "Drag it, or press Option-Up or Option-Down, to move it.",
+  "fieldOrderHintOther": "Drag it, or press Alt+Up or Alt+Down, to move it.",
+  "fieldGroupCatalog": "Catalog preferences",
+  "fieldGroupAppearance": "Appearance",
+  "fieldGroupArtwork": "Cover images",
+  "fieldGroupCoverFiles": "Save separate images",
+  "fieldGroupMotion": "Animated covers",
+  "fieldGroupLossless": "Lossless audio",
+  "fieldGroupIntegrity": "File verification",
+  "fieldGroupLoudness": "Loudness",
+  "fieldGroupBehavior": "Download behavior",
+  "fieldGroupParallel": "Concurrency limits",
+  "fieldGroupFailure": "Retries",
+  "fieldGroupNetwork": "Network",
+  "fieldGroupAutoDownload": "New albums",
+  "fieldGroupLibrary": "Library updates",
+  "fieldRadioDuration": "Live radio recording length",
+  "fieldRadioDefault": "Use 0 for the default of 30 seconds.",
+  "fieldUnitSeconds": "s",
+  "fieldVariables": "Insert variable",
+  "fieldExample": "Example",
+  "fieldFirstOnly": "First codec only",
+  "fieldFallback": "Allow fallback",
+  "fieldGroupSyncHint": "Set either interval to 0 to stop that schedule.",
+  "fieldGroupFileNames": "File names",
+  "fieldGroupLyrics": "Lyrics",
+  "fieldStorefrontLabel": "Storefront",
+  "fieldStorefrontHint": "Two lowercase letters, as de",
+  "fieldCatalogLangLabel": "Catalog language",
+  "fieldCatalogLangHint": "A language tag, as ko-KR",
+  "fieldCatalogLangFollowStorefront": "Follow storefront",
+  "fieldCatalogLangZhHans": "Chinese, Simplified",
+  "fieldCatalogLangEnUS": "English (US)",
+  "fieldCatalogLangJaJP": "Japanese",
+  "fieldCatalogLangZhHant": "Chinese, Traditional",
+  "fieldQualityPriorityLabel": "Codec priority",
+  "fieldOptALAC": "ALAC (lossless)",
+  "fieldOptEC3": "Dolby Atmos (E-AC-3)",
+  "fieldOptAC3": "Dolby Digital (AC-3)",
+  "fieldOptAAC": "AAC (Enhanced HLS)",
+  "fieldOptAACClassic": "AAC Classic (M4P)",
+  "fieldOptAACBinaural": "AAC binaural",
+  "fieldOptAACDownmix": "AAC Dolby downmix",
+  "fieldCodecAltLabel": "Fall back to the next codec",
+  "fieldALACRateLabel": "Max sample rate",
+  "fieldALACDepthLabel": "Max bit depth",
+  "fieldAlbumTrackModeLabel": "When an album link points to one track",
+  "fieldOptTrackOnly": "Download that track",
+  "fieldOptWholeAlbum": "Download the whole album",
+  "fieldDownloadsDirLabel": "Downloads folder",
+  "fieldTempDirLabel": "Temporary folder",
+  "browserFilesTitle": "Save downloads",
+  "browserFilesCount": "{count, plural, one {# file} other {# files}}",
+  "@browserFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browserFilesHint": "Without a folder, each finished job downloads as a ZIP.",
+  "browserFilesZipOnly": "This browser automatically downloads a ZIP per finished job.",
+  "browserFilesPrompt": "{folder} · Allow access again; ZIP until then",
+  "@browserFilesPrompt": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "browserFilesPromptBannerTitle": "Allow access to {folder}",
+  "@browserFilesPromptBannerTitle": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "browserFilesPromptBannerBody": "Re-allow after reopen; ZIP until then.",
+  "browserFilesWriting": "Saving to {folder}",
+  "@browserFilesWriting": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "browserFilesWriteFailed": "Couldn’t write to {folder}",
+  "@browserFilesWriteFailed": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "browserFilesFailed": "Couldn’t save downloads. Try again.",
+  "browserFilesUnavailable": "Browser storage is unavailable.",
+  "browserFilesZip": "Save ZIP",
+  "browserFilesResume": "Allow",
+  "browserFilesChoose": "Choose folder",
+  "browserFilesForget": "Unselect",
+  "fieldOverwriteLabel": "Overwrite existing files",
+  "fieldLibraryPathLabel": "Library",
+  "fieldLibraryPathHelp": "'{SongNumber}' counts across discs; '{TrackNumber}' restarts at 1 per disc.",
+  "fieldPlaylistPathLabel": "Playlists",
+  "fieldPlaylistPathHelp": "'{SongNumber}' is the position in the playlist.",
+  "fieldStationPathLabel": "Stations",
+  "fieldStationPathHelp": "'{SongNumber}' is the position in the station’s track list.",
+  "fieldGroupMusicVideos": "Music videos",
+  "fieldMusicVideoPathLabel": "Music videos",
+  "fieldDiscFolderLabel": "Multi-disc subfolder",
+  "fieldDiscFolderHint": "CD'{DiscNumber}' or Disc '{DiscNumber}'",
+  "fieldTagsLabel": "Embedded tags",
+  "fieldTagsHelp": "Write checked tags to new M4A and FLAC downloads.",
+  "fieldArtistSepLabel": "Multi-artist separator",
+  "fieldCoverSizeLabel": "Image size",
+  "fieldCoverSizeHint": "Pixels, e.g. 2000 or 1200x800",
+  "fieldCoverFormatLabel": "Image format",
+  "fieldEmbedCoverLabel": "Embed in audio files",
+  "fieldEmbedCoverSizeLabel": "Embedded size",
+  "fieldEmbedCoverFormatLabel": "Embedded format",
+  "fieldOptSameAsCover": "Use default",
+  "fieldOptCoverSizeOriginal": "Original",
+  "fieldSaveAlbumCoverLabel": "Album cover",
+  "fieldSaveArtistCoverLabel": "Artist photo",
+  "fieldSavePlaylistCoverLabel": "Playlist cover",
+  "fieldMotionArtworkLabel": "Show animated covers in the app",
+  "fieldMotionCoverFilesLabel": "Save video files",
+  "fieldOptMotionSquare": "1:1 Square",
+  "fieldOptMotionTall": "3:4 Tall",
+  "fieldMotionCoverQualityLabel": "Video quality",
+  "fieldOptMotionHEVC": "HEVC (up to 4K)",
+  "fieldOptMotionH264": "H.264 (up to 1080p)",
+  "fieldOptMotionBalanced": "H.264 balanced (~768p)",
+  "fieldEmbedLyricsLabel": "Embedded lyrics",
+  "fieldLyricsFilesLabel": "Lyrics files next to each track",
+  "fieldLyricsTimingLabel": "Default timing",
+  "fieldOptLineByLine": "Line by line",
+  "fieldOptWordByWord": "Word by word",
+  "fieldLyricsExtrasLabel": "Default extra lines",
+  "fieldOptTranslation": "Translation",
+  "fieldOptRomanization": "Romanization",
+  "fieldOptFollowLyrics": "Use default",
+  "fieldOptBothLyricsExtras": "Both",
+  "fieldLyricsTiming": "Timing",
+  "fieldLyricsExtras": "Extra lines",
+  "fieldLyricsLRC": "Save LRC file",
+  "fieldLyricsTTML": "Save TTML file",
+  "fieldMaxJobsLabel": "Active jobs",
+  "fieldMaxParallelDownloadsLabel": "Parallel tracks",
+  "fieldMaxParallelRequestsLabel": "API requests",
+  "fieldMaxAttemptsLabel": "Attempts per step",
+  "fieldGiveUpRunsLabel": "Failed runs before giving up",
+  "fieldGiveUpRunsHelp": "Failed downloads; 0 never gives up.",
+  "fieldUnitRuns": "runs",
+  "fieldCheckIntegrityLabel": "Check file integrity",
+  "fieldCheckIntegrityHelp": "Catches truncated downloads and broken ALAC packets.",
+  "fieldALACBrokenLabel": "Mark files with damaged source audio",
+  "fieldALACEscapeRepairLabel": "ALAC frame repair",
+  "fieldALACEscapeRepairHelpNone": "Keeps raw decrypted packets; damaged frames may click.",
+  "fieldALACEscapeRepairHelpEndOnly": "Patches missing packet terminators while keeping original samples.",
+  "fieldALACEscapeRepairHelpConceal": "Smooths damaged frame tail samples to remove clicks.",
+  "fieldReplayGainLabel": "ReplayGain",
+  "fieldReplayGainHelpOff": "Stereo downloads keep container loudness without ReplayGain tags.",
+  "fieldReplayGainHelpTrack": "Writes per-track gain for stereo downloads (skips Atmos).",
+  "fieldReplayGainHelpAlbum": "Writes album and track gain for stereo albums (skips Atmos).",
+  "fieldOptReplayGainOff": "Off",
+  "fieldOptReplayGainTrack": "Track gain",
+  "fieldOptReplayGainAlbum": "Album + track gain",
+  "fieldOptALACEscapeEndOnly": "Repair endings only",
+  "fieldOptALACEscapeConceal": "Smooth clicks (lossy)",
+  "fieldMediaCDNAutoLabel": "Auto-select media CDN",
+  "fieldMediaCDNStatus": "Speed test status",
+  "fieldMediaCDNAutoHelp": "Tests when idle. Each run can use hundreds of MB.",
+  "cdnAutoReady": "New tracks use {route}",
+  "cdnAutoPending": "Waiting for idle time · Using {route}",
+  "cdnAutoTesting": "Testing in the background · Using {route}",
+  "cdnAutoStandby": "Will check again on the next download.",
+  "cdnAutoUnavailable": "Test inconclusive · Using {route}",
+  "cdnAutoOffline": "Waiting for a network connection.",
+  "cdnAutoSimulated": "Paused in simulation mode.",
+  "fieldMediaCDNIPLabel": "Apple media CDN IP",
+  "fieldMediaCDNIPHelp": "Separate IPs with commas. Leave blank for DNS.",
+  "cdnOptTestLatency": "Test latency",
+  "cdnOptTrigger": "Benchmark",
+  "cdnOptClose": "Close",
+  "cdnOptRetest": "Re-test",
+  "cdnOptApply": "Apply",
+  "cdnOptApplied": "Applied",
+  "cdnOptUseSystemDNS": "Use system DNS",
+  "cdnOptPhaseDiscovering": "Discovering edge nodes…",
+  "cdnOptPhaseProbing": "Probing edge latency…",
+  "cdnOptPhaseBenchmarking": "Testing chart track · {ip}",
+  "@cdnOptPhaseBenchmarking": {
+    "placeholders": {
+      "ip": {
+        "type": "String"
+      }
+    }
+  },
+  "cdnOptPhaseBenchmarkingCold": "Checking cache misses · {ip}",
+  "@cdnOptPhaseBenchmarkingCold": {
+    "placeholders": {
+      "ip": {
+        "type": "String"
+      }
+    }
+  },
+  "cdnOptSummary": "Benchmarked {benchmarked} of {discovered} edges",
+  "@cdnOptSummary": {
+    "placeholders": {
+      "benchmarked": {
+        "type": "int"
+      },
+      "discovered": {
+        "type": "int"
+      }
+    }
+  },
+  "cdnOptSummaryRTTOnly": "Ranked {benchmarked} edges by HTTP RTT",
+  "@cdnOptSummaryRTTOnly": {
+    "placeholders": {
+      "benchmarked": {
+        "type": "int"
+      }
+    }
+  },
+  "cdnOptPhasePools": "Comparing routes with segmented downloads…",
+  "cdnOptChecking": "Checking the last result…",
+  "cdnOptPhaseValidating": "Verifying routes with four tracks in parallel…",
+  "cdnOptValidated": "At least 10% faster in both four-track trials",
+  "cdnOptRejected": "Four-track check found no consistent gain. Keep the original route.",
+  "cdnOptUnavailable": "Four-track check incomplete. No switch recommended.",
+  "cdnOptParallel": "4 tracks",
+  "cdnOptOffline": "Waiting for the backend network to reconnect…",
+  "cdnOptDNSChanged": "Re-test before switching to system DNS.",
+  "cdnOptExpired": "Results expired. Re-test to refresh.",
+  "cdnOptChanged": "Backend network changed. Re-test to refresh.",
+  "cdnOptRestarting": "Network changed. Re-testing routes…",
+  "cdnOptInconclusive": "Not enough samples to recommend a route",
+  "cdnOptKeep": "No consistent 10% gain over the original route",
+  "cdnOptPresetDNSTitle": "System DNS",
+  "cdnOptPresetDNSDesc": "Leave blank for automatic DNS",
+  "cdnOptPresetCurrentTitle": "Original",
+  "cdnOptPresetSingleTitle": "Single edge",
+  "cdnOptPresetSubnetTitle": "Same subnet",
+  "cdnOptPresetLatencyTitle": "Low latency",
+  "cdnOptPresetLatencyDesc": "Download speed unverified",
+  "cdnOptFewSamples": "Too few samples",
+  "cdnOptMedian": "Median speed",
+  "cdnOptRounds": "3 trials",
+  "cdnOptCancelled": "Edge benchmark cancelled.",
+  "cdnOptPresetsTitle": "Recommended pools",
+  "cdnOptRecommendedTag": "Top pick",
+  "cdnOptPresetBalancedTitle": "Mixed",
+  "cdnOptPresetFastTitle": "Chart picks",
+  "cdnOptPresetStableTitle": "Cold picks",
+  "cdnOptMetricHot": "Chart",
+  "cdnOptMetricCold": "Second track",
+  "cdnOptTimeoutMark": "* Timeout",
+  "cdnOptTimeoutDetail": "Timed trials use bytes received in 3 seconds. Below 1 MiB, the rate is shown as —.",
+  "cdnOptAlternativesToggle": "Other routes ({count})",
+  "@cdnOptAlternativesToggle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cdnOptNodesToggle": "Measured edges ({count})",
+  "@cdnOptNodesToggle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cdnOptNodesHint": "Click rows to customize pool",
+  "cdnOptColIP": "Edge IP",
+  "cdnOptColRoute": "Route / PoP",
+  "cdnOptColRTT": "RTT",
+  "cdnOptColHot": "Chart track",
+  "cdnOptColCold": "2nd track",
+  "cdnOptClassApple": "Apple",
+  "cdnOptClassISPCache": "Apple Cache",
+  "cdnOptClassAkamai": "Akamai",
+  "cdnOptClassAlibaba": "Alibaba CDN",
+  "cdnOptClassKingsoft": "Kingsoft CDN",
+  "cdnOptClassDomestic": "Local CDN",
+  "cdnOptClassGlobal": "Global Edge",
+  "fieldCatalogProxyLabel": "Catalog proxy",
+  "fieldCatalogProxyHelp": "Proxy metadata, artwork and sign-in. Audio stays direct.",
+  "fieldLibrarySyncEnabledLabel": "Auto-download new albums",
+  "fieldLibrarySyncEnabledHelp": "Only for accounts with auto-download enabled.",
+  "fieldLibrarySyncIntervalLabel": "Check every",
+  "fieldAppleSyncIntervalLabel": "Incremental update",
+  "fieldZeroTurnsOffHelp": "0 turns it off.",
+  "fieldAppleFullSyncLabel": "Full update",
+  "fieldUnitMin": "min",
+  "fieldUnitHour": "h",
+  "fieldLogLevelLabel": "Log level",
+  "accountAdd": "Add account",
+  "accountCancelSignIn": "Cancel sign-in",
+  "accountLibrarySync": "Auto-download",
+  "accountLibrarySyncTip": "Automatically download new albums added to this Apple Music library",
+  "accountAppleLibrary": "Browse library",
+  "accountAppleLibraryTip": "Browse this account's Apple Music library in the Library tab",
+  "accountStatusActive": "Active",
+  "accountStatusDisabled": "Disabled",
+  "accountStatusMissing": "Missing",
+  "accountStatusNeedsLogin": "Needs login",
+  "accountDefault": "Default",
+  "accountLogInAgain": "Log in again",
+  "accountLogInAgainLabel": "Log in {name} again",
+  "@accountLogInAgainLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLibrarySyncFor": "Auto-download for {name}",
+  "@accountLibrarySyncFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountAppleLibraryFor": "Browse library for {name}",
+  "@accountAppleLibraryFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDisable": "Disable account",
+  "accountEnable": "Enable account",
+  "accountMoreActionsFor": "More actions for {name}",
+  "@accountMoreActionsFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMakeDefault": "Make default",
+  "accountRemoveEllipsis": "Remove…",
+  "accountRemoveTitle": "Remove {name}?",
+  "@accountRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountRemoveBody": "The account is logged out. Downloaded files stay.",
+  "accountNotPolledYet": "Not polled yet",
+  "accountLastPassNothing": "Last pass {clock} · nothing new",
+  "@accountLastPassNothing": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLastPassQueued": "Last pass {clock} · {albums} queued",
+  "@accountLastPassQueued": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      },
+      "albums": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSyncResetBody": "Albums you added before now won't be downloaded.",
+  "accountSyncResetAccountBody": "Existing albums for {name} won’t be downloaded.",
+  "@accountSyncResetAccountBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSyncResetTitle": "Restart automatic downloads from now?",
+  "accountSyncResetDesc": "Forget the albums seen so far and watch from now on",
+  "accountSyncResetBtn": "Start over from now…",
+  "syncGuideTitle": "Enable automatic downloads",
+  "syncGuideResumeTitle": "Resume automatic downloads",
+  "syncGuideHowItWorks": "Auto-downloads future additions only; fetch older ones in Library.",
+  "syncGuideAccountsLabel": "Accounts to watch",
+  "syncGuideHasAnchorBadge": "Previously synced",
+  "syncGuideAlsoEnableMaster": "Also enable automatic downloads globally",
+  "syncGuideAlsoEnableMasterHelp": "Selected accounts will not poll while the master switch is off.",
+  "syncGuideStaleTitle": "Sync starting point",
+  "syncGuideStartFresh": "Start fresh from now",
+  "syncGuideStartFreshDesc": "Skips albums added while paused; downloads future additions only.",
+  "syncGuideContinueOld": "Continue from last checkpoint",
+  "syncGuideContinueOldDesc": "Automatically queues albums added while sync was off.",
+  "syncGuideConfirm": "Enable auto-download",
+  "accountStartOverFor": "Start over {name}",
+  "@accountStartOverFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSyncOffAll": "Off for every account",
+  "accountSyncCountNotPolled": "{accounts} · not polled yet",
+  "@accountSyncCountNotPolled": {
+    "placeholders": {
+      "accounts": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSyncCountNothing": "{accounts} · last pass {clock} · nothing new",
+  "@accountSyncCountNothing": {
+    "placeholders": {
+      "accounts": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSyncCountQueued": "{accounts} · last pass {clock} · {albums} queued",
+  "@accountSyncCountQueued": {
+    "placeholders": {
+      "accounts": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      },
+      "albums": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLoginPrompt": "Log in with the Apple ID that has the Apple Music subscription",
+  "accountAppleID": "Apple ID",
+  "accountPassword": "Password",
+  "accountCodePrompt": "Enter the code Apple sent to your devices",
+  "accountSixDigitCode": "6-digit code",
+  "accountLoggedIn": "An account is logged in.",
+  "accountLogOutTitle": "Log out of Apple Music?",
+  "accountLogOutUserTitle": "Log out {user}?",
+  "@accountLogOutUserTitle": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLogOutBody": "Downloads stop until an account logs in again.",
+  "loginErrInvalid": "Apple did not accept the Apple ID, the password or the code.",
+  "loginErrAlreadyIn": "This account is already logged in.",
+  "loginErrInProgress": "A login for this account is already under way.",
+  "loginErrExpired": "The login expired. Start again.",
+  "loginErrLocalOnly": "This server does not support signing in here.",
+  "loginErrWrapperStopped": "The Apple Music engine is unavailable. Check the server logs.",
+  "updatesSkippedMsg": "Skipped v{version} for background checks",
+  "@updatesSkippedMsg": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesAutoCheckTitle": "Check for updates automatically",
+  "updatesAutoCheckHelp": "Checks shortly after launch and once a day in the background.",
+  "updatesAutoDownloadTitle": "Download updates automatically",
+  "updatesAutoDownloadHelp": "Downloads and installs updates found in the background; they apply on the next launch.",
+  "updatesAutoDownloadUnavailableHelp": "Available for writable installs (Windows installer, Linux tarball, macOS app).",
+  "updatesPrereleasesTitle": "Include prereleases",
+  "updatesPrereleasesHelp": "Offer release candidates and beta builds before final releases.",
+  "updatesReady": "Ready to check for updates.",
+  "updatesChecking": "Checking for updates…",
+  "updatesCheckingShort": "Checking…",
+  "updatesCheckNow": "Check for updates",
+  "updatesUpToDate": "Up to date",
+  "updatesUpToDateJustNow": "Up to date · checked just now",
+  "updatesUpToDateAt": "Up to date · checked at {clock}",
+  "@updatesUpToDateAt": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesAvailable": "v{version} is available",
+  "@updatesAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesAvailableSkipped": "v{version} is available · skipped",
+  "@updatesAvailableSkipped": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesAvailableManual": "v{version} available · update via package manager or Releases",
+  "@updatesAvailableManual": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesAvailableSkippedManual": "v{version} available (skipped) · update via package manager or Releases",
+  "@updatesAvailableSkippedManual": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesInstall": "Install update",
+  "updatesDownloading": "Downloading v{version}…",
+  "@updatesDownloading": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesDownloadingProgress": "Downloading v{version} · {done} of {total}",
+  "@updatesDownloadingProgress": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesInstalledRestart": "v{version} is installed · restart AMDL to finish updating",
+  "@updatesInstalledRestart": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesRestartNow": "Restart now",
+  "updatesCheckFailed": "Could not check for updates.",
+  "updatesDemoUnavailable": "Automatic updates are unavailable in the demo.",
+  "updatesDevUnavailable": "Development build · automatic updates are unavailable.",
+  "updatesReadOnlyFolder": "Installed outside a writable folder · checks notify you of new releases.",
+  "hookEventFinished": "Finished",
+  "hookEventFailed": "Failed",
+  "hookEventCancelled": "Cancelled",
+  "hookEventQueued": "Queued",
+  "hookEventAccountAuth": "Account auth",
+  "hookEventLibrarySync": "Library sync",
+  "hookEventDiskCheck": "Disk check",
+  "hookSystemAlerts": "System alerts",
+  "hookSkipEmpty": "Skip empty runs",
+  "hookDebounceSeconds": "Debounce (seconds)",
+  "hookDebouncePlaceholder": "0 (immediate)",
+  "hookTypeSongs": "Songs",
+  "hookTypeAlbums": "Albums",
+  "hookTypePlaylists": "Playlists",
+  "hookTypeArtists": "Artists",
+  "hookTypeStations": "Stations",
+  "hookRunHooks": "Run hooks",
+  "hookAddHook": "Add hook",
+  "hookEditedInYAML": "Edited in hooks.yaml",
+  "hookTestLabel": "Send a test of {name}",
+  "@hookTestLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hookToggleOn": "{name} on",
+  "@hookToggleOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hookEditEllipsis": "Edit…",
+  "hookDeleteEllipsis": "Delete…",
+  "hookDeleteTitle": "Delete “{name}”?",
+  "@hookDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hookDeleteBody": "It is removed from amdl.db and runs no more.",
+  "hookSendingTest": "Sending a test…",
+  "hookTestSent": "Test sent",
+  "hookTestFailed": "Test failed: {err}",
+  "@hookTestFailed": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "hookWorkdir": "Working directory",
+  "hookTimeout": "Timeout in seconds",
+  "hookProtocol": "Command output",
+  "hookIgnore": "Ignore",
+  "hookTimeoutError": "Enter 1 to 3600 seconds",
+  "hookCommandNeeded": "Enter a command",
+  "hookRunning": "Running",
+  "hookRunCount": "{count} hooks running",
+  "@hookRunCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hookCommand": "Command",
+  "hookCustom": "Custom",
+  "hookGroupNotify": "Notify",
+  "hookGroupRefresh": "Refresh a library",
+  "hookGroupOther": "Other",
+  "hookName": "Name",
+  "hookRunsWhen": "Runs when a download",
+  "hookFor": "For",
+  "hookAll": "All",
+  "hookErrNameNeeded": "Name is needed",
+  "hookErrDuplicateName": "A hook is named {name}",
+  "@hookErrDuplicateName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hookErrPickEvent": "Pick when it runs",
+  "hookErrPickService": "Pick a service",
+  "hookErrDebounceRange": "Debounce must be 0–120 seconds",
+  "setupDemoNoLocal": "Not in the demo",
+  "setupReady": "Ready",
+  "setupDownloads": "Downloads",
+  "setupFinishLater": "Finish later",
+  "setupStartingAMDL": "Starting AMDL",
+  "setupTesting": "Testing",
+  "setupNotSignedIn": "Not signed in",
+  "setupFolder": "Folder",
+  "setupServer": "Server",
+  "setupUseThisServer": "Use this server",
+  "setupOnTheServer": "On the server",
+  "statusAllGood": "All good",
+  "statusUnreachable": "Unreachable",
+  "statusNeedsLook": "Needs a look",
+  "statusDatabaseErr": "database: {err}",
+  "@statusDatabaseErr": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "statusAllAnswer": "Database and Apple Music engine are ready",
+  "statusAllAnswerUptime": "Database and Apple Music engine are ready · up {uptime}",
+  "@statusAllAnswerUptime": {
+    "placeholders": {
+      "uptime": {
+        "type": "String"
+      }
+    }
+  },
+  "statusQueueDepth": "queue {depth} / {cap}",
+  "@statusQueueDepth": {
+    "placeholders": {
+      "depth": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "statusOfBusy": "of {total} busy",
+  "@statusOfBusy": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "statusDays": "{days} days",
+  "@statusDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statusCodecFirst": "{codec} first",
+  "@statusCodecFirst": {
+    "placeholders": {
+      "codec": {
+        "type": "String"
+      }
+    }
+  },
+  "statusNoStats": "This backend keeps no statistics",
+  "statusWritten": "{size} written",
+  "@statusWritten": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "statusWrittenFailed": "{size} written · {jobs} failed",
+  "@statusWrittenFailed": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "jobs": {
+        "type": "String"
+      }
+    }
+  },
+  "statusUsed": "{path} · {pct}% used",
+  "@statusUsed": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "statusTempFree": "{base} · temporary folder {free} free",
+  "@statusTempFree": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "statusNoAnswer": "No answer",
+  "statusWrapperNoAnswer": "the Apple Music engine did not answer",
+  "statusStarting": "Starting",
+  "statusNotReady": "Not ready",
+  "statusWrapperNotReady": "Apple Music engine is starting",
+  "statusLogInWrapperMachine": "Sign in on the server host",
+  "statusLogInToDecrypt": "Log in so downloads can be decrypted",
+  "statusSignedOut": "Signed out",
+  "statusNoAccount": "No account",
+  "statusSignedIn": "Signed in",
+  "statusStorefronts": "Storefronts {regions}",
+  "@statusStorefronts": {
+    "placeholders": {
+      "regions": {
+        "type": "String"
+      }
+    }
+  },
+  "statusIntervalMin": "{n} min",
+  "@statusIntervalMin": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "statusNoLibrarySync": "This backend has no library sync",
+  "statusOn": "On",
+  "statusOff": "Off",
+  "statusNone": "None",
+  "statusNoHooks": "No hooks",
+  "statusRanCount": "{count} ran",
+  "@statusRanCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusIdle": "Idle",
+  "storeSignedIn": "Signed in to Apple Music",
+  "storeSignedOut": "Signed out of Apple Music",
+  "storeAccountDidNotChange": "The account did not change: {err}",
+  "@storeAccountDidNotChange": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAccountNotRemoved": "{label} was not removed: {err}",
+  "@storeAccountNotRemoved": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeRemovedItem": "Removed {label}",
+  "@storeRemovedItem": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "storeNotConnected": "Not connected to a server",
+  "storeServerDidNotRestart": "The server did not restart: {err}",
+  "@storeServerDidNotRestart": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeLibrarySyncResetFailed": "Library sync did not start over: {err}",
+  "@storeLibrarySyncResetFailed": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeLibrarySyncResetDone": "Library sync starts over from now",
+  "storeLibrarySyncEnabled": "Automatic downloads enabled",
+  "storeBackendTimeout": "the backend did not answer in time",
+  "storeHooksDidNotChange": "Hooks did not change: {err}",
+  "@storeHooksDidNotChange": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeHookDidNotChange": "{name} did not change: {err}",
+  "@storeHookDidNotChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeHookNotDeleted": "{name} was not deleted: {err}",
+  "@storeHookNotDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeDeletedItem": "Deleted {name}",
+  "@storeDeletedItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeHookTestFailed": "Test of {name} failed: {err}",
+  "@storeHookTestFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeSyncingLibrary": "Syncing your Apple Music library",
+  "storeSyncAlreadyRunning": "Apple Music library sync is already in progress",
+  "storeDownloadingItem": "Downloading {name}",
+  "@storeDownloadingItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeRecordsResetSkipped": "{reset} reset, {skipped} skipped while downloading",
+  "@storeRecordsResetSkipped": {
+    "placeholders": {
+      "reset": {
+        "type": "String"
+      },
+      "skipped": {
+        "type": "String"
+      }
+    }
+  },
+  "storeRecordsReset": "{reset} reset",
+  "@storeRecordsReset": {
+    "placeholders": {
+      "reset": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAddingAgain": "Adding again",
+  "storeBatchRefused": "{summary}, {refused} refused",
+  "@storeBatchRefused": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      },
+      "refused": {
+        "type": "String"
+      }
+    }
+  },
+  "storeBatchStarted": "{downloads} started",
+  "@storeBatchStarted": {
+    "placeholders": {
+      "downloads": {
+        "type": "String"
+      }
+    }
+  },
+  "storeBatchAdding": "{links} being added",
+  "@storeBatchAdding": {
+    "placeholders": {
+      "links": {
+        "type": "String"
+      }
+    }
+  },
+  "storeBatchAlreadyDownloaded": "{links} already downloaded",
+  "@storeBatchAlreadyDownloaded": {
+    "placeholders": {
+      "links": {
+        "type": "String"
+      }
+    }
+  },
+  "storeQueueChanged": "The queue changed, so nothing moved",
+  "storePaused": "Paused",
+  "storeResumed": "Resumed",
+  "storeDownloadingAgain": "Downloading {name} again",
+  "@storeDownloadingAgain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeWaitsToDownloadAgain": "{name} waits to download again",
+  "@storeWaitsToDownloadAgain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAlreadyInLibrary": "Already in your library",
+  "storeWaitsForNextTry": "Waits for its next try",
+  "storeItemAlreadyInLibrary": "{name} is already in your library",
+  "@storeItemAlreadyInLibrary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAddingItem": "Adding {name}",
+  "@storeAddingItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeItemWaitsToDownload": "{name} waits to download",
+  "@storeItemWaitsToDownload": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeCancelled": "Cancelled",
+  "storeDeleted": "Deleted",
+  "storeQueuedAgain": "Queued again",
+  "activityATrack": "A track",
+  "activityTrackNum": "Track {n}",
+  "@activityTrackNum": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "activityQueued": "Queued",
+  "activityStarted": "Started",
+  "activityRecoveredAfterRestart": "Picked up again after a restart",
+  "activityFoundTracks": "Found {count} tracks",
+  "@activityFoundTracks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityLinkResolved": "Link resolved",
+  "activityMotionCoverFound": "Motion cover found",
+  "activityCoverUnavailable": "Cover not available",
+  "activityArtistPhotoUnavailable": "Artist photo not available",
+  "activityTrackSavedSize": "{track} saved · {size}",
+  "@activityTrackSavedSize": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackSaved": "{track} saved",
+  "@activityTrackSaved": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackAlreadyOnDisk": "{track} already on disk",
+  "@activityTrackAlreadyOnDisk": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackNotOffered": "{track} is not offered",
+  "@activityTrackNotOffered": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackRightsRestricted": "{track} rights restricted",
+  "@activityTrackRightsRestricted": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackLyricsWritten": "{track}: lyrics written",
+  "@activityTrackLyricsWritten": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackFailed": "{track} failed",
+  "@activityTrackFailed": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityPickedQuality": "Picked {quality}",
+  "@activityPickedQuality": {
+    "placeholders": {
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackCodecFallback": "{track} falls back to another codec",
+  "@activityTrackCodecFallback": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackCodecDowngraded": "{track} downgraded from {from} to {to}",
+  "@activityTrackCodecDowngraded": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackCodecFallbackTo": "{track} fell back from {from} to {to}",
+  "@activityTrackCodecFallbackTo": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackPhaseFailed": "{track}: {phase} failed",
+  "@activityTrackPhaseFailed": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      },
+      "phase": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackALACRepaired": "{track}: repaired ALAC packet terminators for decodability (source escape-frame damage unconfirmed)",
+  "@activityTrackALACRepaired": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackALACDamaged": "{track}: {count, plural, one {# Apple source ALAC escape frame} other {# Apple source ALAC escape frames}} damaged ({where}) — patched for decodability (not lossless)",
+  "@activityTrackALACDamaged": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackALACDamagedConcealed": "{track}: {count, plural, one {# Apple source ALAC escape frame} other {# Apple source ALAC escape frames}} damaged ({where}) — AR24 click concealment applied (lossy, not lossless)",
+  "@activityTrackALACDamagedConcealed": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackALACPatched": "{track}: repaired ALAC terminators on {count, plural, one {# packet} other {# packets}} ({where}) — source escape-frame damage unconfirmed",
+  "@activityTrackALACPatched": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackIntegrityOverruled": "{track} kept: a full decode passed what the quick check flagged",
+  "@activityTrackIntegrityOverruled": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackRetrying": "{track}: retrying",
+  "@activityTrackRetrying": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackGaveUp": "{track}: gave up",
+  "@activityTrackGaveUp": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTrackRecovered": "{track} recovered",
+  "@activityTrackRecovered": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "activityHookStarted": "Hook {name} started",
+  "@activityHookStarted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityHookFinished": "Hook {name} finished",
+  "@activityHookFinished": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityHookFailed": "Hook {name} failed",
+  "@activityHookFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityFinished": "Finished",
+  "activityFailed": "Failed",
+  "activityCancelled": "Cancelled",
+  "connNoAnswerFrom": "No answer from {url}",
+  "@connNoAnswerFrom": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "connReachedServer": "Reached the server",
+  "connCouldNotReadVersion": "Could not read the server's version",
+  "connSimulateMode": "amdl {version} · simulate mode",
+  "@connSimulateMode": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "connIsAMDLServer": "It is an amdl server",
+  "connServerCannotReachWrapper": "Could not read Apple Music engine status",
+  "connWrapperStarting": "Apple Music engine is still starting",
+  "connNoAccountWrapper": "No Apple Music account is signed in",
+  "connAccountSignedInStorefronts": "An account is signed in · storefronts {regions}",
+  "@connAccountSignedInStorefronts": {
+    "placeholders": {
+      "regions": {
+        "type": "String"
+      }
+    }
+  },
+  "setupServerNoAnswer": "No answer · {err}",
+  "@setupServerNoAnswer": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "setupServerNotAMDL": "Not an amdl server · {err}",
+  "@setupServerNotAMDL": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "setupServerNeedsMajor": "amdl {version} · this app needs amdl {major}",
+  "@setupServerNeedsMajor": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "major": {
+        "type": "int"
+      }
+    }
+  },
+  "setupServerNoWrapper": "Account status unavailable · {err}",
+  "@setupServerNoWrapper": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "setupServerWrapperStarting": "Engine starting",
+  "setupFolderFree": "{path} · {free} free",
+  "@setupFolderFree": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "updaterErrDownloadTimeout": "Update download timed out. Check your connection and try again.",
+  "updaterErrCheckTimeout": "Update check timed out. Check your connection and try again.",
+  "updaterErrCannotWrite": "Cannot write to the app folder. Move AMDL to a writable folder or download from Releases.",
+  "updaterErrInvalidManifest": "Received an invalid update manifest. Try again later or open Releases.",
+  "updaterErrNoDiskSpace": "Not enough free disk space to install the update. Free some space and try again.",
+  "updaterErrPackageNotFound": "Update package was not found (HTTP 404). Open Releases to download manually.",
+  "updaterErrNoStableManifest": "The latest stable release has no auto-update manifest. Enable Include prereleases or open Releases.",
+  "updaterErrNoManifest": "No auto-update manifest found for this release (HTTP 404). Open Releases to check manually.",
+  "updaterErrRateLimit": "GitHub rate limit reached (HTTP 429). Try again later or open Releases.",
+  "updaterErrRefused": "Update request was refused by GitHub (HTTP 403). Try again later or open Releases.",
+  "updaterErrServerUnavailable": "Update server is temporarily unavailable. Try again later.",
+  "updaterErrStalled": "Download stalled because the connection stopped sending data. Try again.",
+  "updaterErrVerifyFailed": "Update package verification failed. Open Releases to download manually.",
+  "updaterErrCannotSelfUpdate": "This installation cannot update itself. Download the new version from Releases.",
+  "updaterErrHTTPSRequired": "Update feed must use HTTPS.",
+  "updaterErrTLSFailed": "Secure connection to GitHub failed. Check your system clock or proxy.",
+  "updaterErrNetworkFailed": "Could not reach GitHub. Check your internet connection or proxy and try again.",
+  "updaterErrInstallGeneric": "Could not install the update.",
+  "updaterErrCheckGeneric": "Could not check for updates.",
+  "updaterErrDemoUnavailable": "Update checks are unavailable in the demo.",
+  "updaterErrDevUnavailable": "Automatic updates are unavailable in development builds.",
+  "updaterErrNotConfigured": "Updates are not configured for this build.",
+  "queueClearQueueItem": "Clear queue ({count})",
+  "@queueClearQueueItem": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueStopRunningItem": "Stop active downloads ({count})",
+  "@queueStopRunningItem": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearCompletedItem": "Clear completed ({count})",
+  "@queueClearCompletedItem": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearFailedItem": "Clear failed ({count})",
+  "@queueClearFailedItem": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearAllHistoryItem": "Clear all history ({count})",
+  "@queueClearAllHistoryItem": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearQueueTitle": "Clear {count} queued downloads?",
+  "@queueClearQueueTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueStopRunningTitle": "Stop {count} active downloads?",
+  "@queueStopRunningTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearQueueBody": "Unstarted items are removed; partial ones pause and files stay.",
+  "queueClearIncludeRunning": "Also stop {count} currently downloading",
+  "@queueClearIncludeRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearCompletedTitle": "Clear {count} completed records?",
+  "@queueClearCompletedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearFailedTitle": "Clear {count} failed records?",
+  "@queueClearFailedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearAllHistoryTitle": "Clear all {count} download records?",
+  "@queueClearAllHistoryTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueClearHistoryBody": "Clears history only; active jobs and files stay.",
+  "queueClearConfirmQueue": "Clear queue",
+  "queueClearConfirmStop": "Stop downloads",
+  "queueClearConfirmCount": "Clear {count}",
+  "@queueClearConfirmCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storeClearedQueue": "Cleared {count} from the queue",
+  "@storeClearedQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storeClearedRecords": "Cleared {count} records",
+  "@storeClearedRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storeClearedRecordsSkipped": "Cleared {count} records ({skipped} active skipped)",
+  "@storeClearedRecordsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "storeNothingToClear": "Nothing to clear",
+  "trackStateWaitCover": "Waiting cover",
+  "trackStateWaitCoverSlow": "Cover slow",
+  "trackStateWaitLyrics": "Waiting lyrics",
+  "trackStateWaitCDNSlow": "CDN slow",
+  "trackStateWaitCDNStalled": "Stalled",
+  "trackStateWaitKey": "Waiting key",
+  "trackStateWaitManifest": "Manifest slow",
+  "trackStateWaitCatalog": "Catalog slow",
+  "trackStateWaitDecrypt": "Decrypt slow",
+  "trackStateWaitDisk": "Disk slow",
+  "trackWaitCover": "Waiting for cover artwork ({sec}s)",
+  "@trackWaitCover": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitCoverTimeout": "Cover CDN slow, switching edge ({sec}s)",
+  "@trackWaitCoverTimeout": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitLyrics": "Waiting for track lyrics ({sec}s)",
+  "@trackWaitLyrics": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitCDNSlow": "Waiting for CDN response ({sec}s)",
+  "@trackWaitCDNSlow": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitCDNStalled": "Transfer stalled, waiting for data ({sec}s)",
+  "@trackWaitCDNStalled": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitKey": "Waiting for decryption key ({sec}s)",
+  "@trackWaitKey": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitManifest": "Waiting for track manifest ({sec}s)",
+  "@trackWaitManifest": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitCatalog": "Waiting for Apple Music catalog ({sec}s)",
+  "@trackWaitCatalog": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitDecrypt": "Decrypting / verifying slowly ({sec}s)",
+  "@trackWaitDecrypt": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "trackWaitDisk": "Writing to destination storage ({sec}s)",
+  "@trackWaitDisk": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "queueHeroWaitSummary": "{count} tracks · {reason}",
+  "@queueHeroWaitSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsExportLogsTitle": "Diagnostic bundle",
+  "settingsExportLogsHelp": "Includes background debug logs, redacted config, and recent failures",
+  "actionExportLogs": "Export",
+  "actionExporting": "Exporting…",
+  "dialogExportLogs": "Export diagnostic bundle",
+  "settingsExportLogsSaved": "Saved {name}",
+  "@settingsExportLogsSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLoadBalancedSameRegion": "Same-region balance · {count} {region} accounts",
+  "@activityLoadBalancedSameRegion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLoadBalancedCrossRegion": "Cross-region balance · {region} + {peer}",
+  "@activityLoadBalancedCrossRegion": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      },
+      "peer": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLoadBalancedSummarySame": "Same-region balanced · {total} requests across {count} {region} accounts",
+  "@activityLoadBalancedSummarySame": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLoadBalancedSummaryCross": "Cross-region balanced · {region} {primary} · {peers}",
+  "@activityLoadBalancedSummaryCross": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      },
+      "primary": {
+        "type": "int"
+      },
+      "peers": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLoadBalancedSummaryMixed": "Multi-account balanced · {region} ({count}) {primary} · {peers}",
+  "@activityLoadBalancedSummaryMixed": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "primary": {
+        "type": "int"
+      },
+      "peers": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldLosslessFormatLabel": "Output format",
+  "fieldLosslessFormatHelp": "Only ALAC is converted. AAC and Dolby Atmos stay in .m4a.",
+  "fieldOptLosslessALAC": "ALAC (.m4a)",
+  "fieldOptLosslessFLAC": "FLAC (.flac)",
+  "fieldFLACPNGWarning": "FLAC caps embedded covers at 16 MiB; oversized covers are skipped.",
+  "fieldFLACPNGSwitchJPEG": "Use JPEG",
+  "fieldFLACMigratePrompt": "Existing ALAC tracks can be converted to FLAC locally.",
+  "fieldFLACMigratePromptCount": "{count} existing ALAC tracks can be converted to FLAC locally.",
+  "@fieldFLACMigratePromptCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fieldFLACMigrateRunning": "ALAC to FLAC conversion is running in the background.",
+  "fieldFLACMigrateOpenGuide": "Open migration guide",
+  "upgradeStageALACToFLACLabel": "ALAC to FLAC",
+  "upgradeFLACTitle": "ALAC to FLAC conversion",
+  "upgradeFLACSubtitle": "Re-encode existing lossless tracks locally without re-downloading.",
+  "upgradeFLACRunningTitle": "Converting ALAC Tracks to FLAC",
+  "upgradeFLACRunningSubtitle": "Completed tracks apply immediately; safe to continue in the background.",
+  "upgradeFLACDoneTitle": "FLAC Conversion Complete",
+  "upgradeFLACDoneSubtitle": "Selected lossless tracks are now MD5-verified FLAC.",
+  "upgradeFLACOldBadge": "Current lossless track",
+  "upgradeFLACOldTag": "ALAC · .m4a",
+  "upgradeFLACNewBadge": "After conversion",
+  "upgradeFLACNewTag": "FLAC · MD5 verified",
+  "upgradeFLACCompareNewCaption": "16 KiB padding allows instant in-place lyrics and tag updates.",
+  "upgradeFLACFactLosslessTitle": "Bit-for-bit lossless",
+  "upgradeFLACFactLosslessBody": "Audio samples stay identical with MD5 verification and full tags.",
+  "upgradeFLACFactLossyTitle": "Only ALAC tracks converted",
+  "upgradeFLACFactLossyBody": "AAC, Dolby Atmos, and AC-3 stay .m4a; sidecar lyrics stay paired.",
+  "upgradeFLACFactCoverTitle": "16 MiB cover limit",
+  "upgradeFLACFactCoverBody": "Oversized PNG covers can auto-refetch as JPEG on the next step.",
+  "upgradeFLACFactSafetyTitle": "Safe & cancellable",
+  "upgradeFLACFactSafetyBody": "Old .m4a is removed only after .flac verifies and DB syncs.",
+  "upgradeFLACCoverModeLabel": "Embedded cover",
+  "upgradeFLACCoverModeAllJPEG": "All to JPEG",
+  "upgradeFLACCoverModeOversized": "Oversized only",
+  "upgradeFLACCoverModeNone": "Keep original",
+  "upgradeFLACCoverModeAllJPEGDesc": "Converts non-JPEG embedded covers to JPEG for smaller size",
+  "upgradeFLACCoverModeOversizedDesc": "Replaces only covers over 16 MiB with JPEG; others stay as-is",
+  "upgradeFLACCoverModeNoneDesc": "Keeps original covers; tracks over 16 MiB fail and are skipped",
+  "upgradeFLACOversizedNotice": "{count} tracks carry >16 MiB embedded PNG covers",
+  "@upgradeFLACOversizedNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACStartAction": "Convert {count} files to FLAC",
+  "@upgradeFLACStartAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACRetryAction": "Retry remaining {count} files",
+  "@upgradeFLACRetryAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACSub": "~{size} ALAC tracks ready to convert",
+  "@upgradeFLACSub": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "upgradeFLACAllCompliantSub": "All {scanned} scanned lossless tracks are already FLAC",
+  "@upgradeFLACAllCompliantSub": {
+    "placeholders": {
+      "scanned": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACMigratedStat": "{count} converted",
+  "@upgradeFLACMigratedStat": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACNotScannedSub": "Scan library to find convertible ALAC tracks",
+  "upgradeFLACConfirmSub": "Choose options below; conversion can move to the background anytime.",
+  "upgradeFLACOptionsTitle": "Choose scope & options",
+  "upgradeFLACOptionsSub": "Choose scan scope and cover handling before reviewing files.",
+  "upgradeFLACReviewTitle": "Review & convert",
+  "upgradeFLACReviewSubDamaged": "Review source-damaged files below before starting conversion.",
+  "upgradeFLACReviewSubClean": "Review the summary below to start; safe to move to background.",
+  "upgradeFLACMetricConvert": "To convert",
+  "upgradeFLACMetricDamaged": "Source damaged",
+  "upgradeFLACMetricExisting": "Existing .flac",
+  "upgradeFLACMetricSync": "Sync DB paths",
+  "upgradeFLACCountUnit": "{count, plural, one {# track} other {# tracks}}",
+  "@upgradeFLACCountUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACSyncCountUnit": "{count, plural, one {# entry} other {# entries}}",
+  "@upgradeFLACSyncCountUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACTabDamaged": "Source damaged ({count})",
+  "@upgradeFLACTabDamaged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACTabExisting": "Existing .flac ({count})",
+  "@upgradeFLACTabExisting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACTabSync": "Sync DB paths ({count})",
+  "@upgradeFLACTabSync": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACDamagedExplain": "Source ALAC frames are already damaged; converted FLAC is not strictly lossless.",
+  "upgradeFLACExistingExplain": "A .flac with the same name already exists; these tracks are skipped safely.",
+  "upgradeFLACSyncExplain": "Source .m4a is gone and a valid .flac exists; DB paths sync automatically.",
+  "upgradeFLACDamagedRowConcealed": "{count, plural, one {# frame} other {# frames}} · AR24 concealed",
+  "@upgradeFLACDamagedRowConcealed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACDamagedRowUntouched": "{count, plural, one {# frame} other {# frames}} · untouched",
+  "@upgradeFLACDamagedRowUntouched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACDamagedRowPatched": "{count, plural, one {# frame} other {# frames}} · END patched",
+  "@upgradeFLACDamagedRowPatched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACDamagedRowPackets": "{count, plural, one {# packet} other {# packets}} patched",
+  "@upgradeFLACDamagedRowPackets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACExistingRowTag": "Exists · skipped",
+  "upgradeFLACSyncRowTag": "Sync DB path",
+  "upgradeFLACMoreFiles": "+{count, plural, one {# more file} other {# more files}}",
+  "@upgradeFLACMoreFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACCleanTitle": "No damaged sources or conflicts found",
+  "upgradeFLACCleanBody": "All actionable ALAC tracks are healthy for bit-perfect FLAC conversion.",
+  "upgradeFLACSyncOnlyAction": "Sync {count, plural, one {# DB path} other {# DB paths}}",
+  "@upgradeFLACSyncOnlyAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACSyncedStat": "{count, plural, one {# path} other {# paths}} synced",
+  "@upgradeFLACSyncedStat": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACMigratedAndSyncedStat": "{migrated} converted · {synced} synced",
+  "@upgradeFLACMigratedAndSyncedStat": {
+    "placeholders": {
+      "migrated": {
+        "type": "int"
+      },
+      "synced": {
+        "type": "int"
+      }
+    }
+  },
+  "upgradeFLACSyncOnlySub": "{count, plural, one {# hook-converted FLAC path} other {# hook-converted FLAC paths}} ready to sync in DB",
+  "@upgradeFLACSyncOnlySub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarClassicConsole": "Classic web console",
+  "sidebarDemoMode": "Demo mode",
+  "demoVersion": "Update channel",
+  "demoDatabase": "Local database",
+  "demoWisp": "Custom Wisp",
+  "demoWispHelp": "Leave blank to use the public Wisp.",
+  "demoSaveError": "Check the wss:// address and browser storage.",
+  "demoWelcome": "Welcome page",
+  "demoClear": "Clear shared data",
+  "demoApply": "Apply & reload",
+  "sidebarWebApp": "Web app",
+  "webAppWispHelp": "Leave blank to use the built-in Wisp relay.",
+  "webAppLauncher": "Launcher",
+  "webAppClear": "Clear local data",
+  "settingsWebConsoleTitle": "Web console",
+  "settingsWebConsoleBetaHelp": "Running the WebAssembly console in this browser.",
+  "actionSwitchClassicConsole": "Switch to classic",
+  "wasmWelcomeEyebrow": "Web Console",
+  "wasmWelcomeTitle": "Welcome to the WebAssembly Console",
+  "wasmWelcomeFactMotionTitle": "Refined motion & fluid transitions",
+  "wasmWelcomeFactMotionBody": "Cover flight transitions, smooth tab motion, and flicker-free themes.",
+  "wasmWelcomeFactDesktopTitle": "Cross-compiled from desktop with MyGo",
+  "wasmWelcomeFactDesktopBody": "Same single-source UI as the native desktop app, in four languages.",
+  "wasmWelcomeFactSizeTitle": "Higher browser resource usage",
+  "wasmWelcomeFactSizeBody": "Uses more memory and GPU than classic; best on desktop browsers.",
+  "wasmWelcomeFactSwitchTitle": "Switch back to classic anytime",
+  "wasmWelcomeFactSwitchBody": "Queues and settings stay synced; toggle from sidebar or Settings.",
+  "settingsNavRules": "Processing rules",
+  "ruleAddRule": "Add rule",
+  "ruleSectionIntro": "Transform output paths and embedded tags before files are saved.",
+  "ruleCollisionNote": "Same-name albums auto-append [AlbumId] to avoid folder collisions.",
+  "ruleGroupCleanup": "Text & paths",
+  "ruleGroupTags": "Audio tags",
+  "rulePresetStripAlbumSuffix": "Remove - Single / - EP from albums",
+  "rulePresetYearOnly": "Keep only the year in DATE",
+  "rulePresetHideFeatured": "Remove (feat. …) from filenames",
+  "ruleProcStripAlbumSuffix": "Strip album suffix",
+  "ruleProcTextReplace": "Text replace",
+  "ruleProcFormatDateTag": "Format date tag",
+  "ruleProcTagOnALACDamage": "Tag damaged ALAC",
+  "ruleCustom": "Custom rule",
+  "rulePresets": "Start from a preset",
+  "ruleConditions": "Conditions",
+  "ruleAddCondition": "Add condition",
+  "ruleAll": "Match all",
+  "ruleAny": "Match any",
+  "ruleActions": "Actions",
+  "ruleAddAction": "Add action",
+  "ruleMatched": "Sample matches",
+  "ruleUnmatched": "No match on sample",
+  "ruleProcSet": "Set value",
+  "ruleProcJoin": "Join list",
+  "ruleNamedTag": "Named tag",
+  "ruleInPlace": "In place",
+  "ruleLists": "Lists",
+  "ruleList": "List",
+  "ruleOnEmpty": "If tag is empty",
+  "ruleSkip": "Skip",
+  "ruleUseOriginal": "Use original",
+  "ruleProcRemoveTag": "Remove tag",
+  "ruleFieldSeparator": "Separator",
+  "ruleFieldTemplate": "Template",
+  "ruleFieldArtist": "Track artist",
+  "ruleFieldAlbumArtist": "Album artist",
+  "ruleOpEqual": "Equals",
+  "ruleOpNotEqual": "Does not equal",
+  "ruleOpContains": "Contains",
+  "ruleOpPrefix": "Starts with",
+  "ruleOpSuffix": "Ends with",
+  "ruleOpEmpty": "Is empty",
+  "ruleOpNotEmpty": "Has a value",
+  "ruleOpGreater": "Greater than",
+  "ruleOpLess": "Less than",
+  "ruleArtistCount": "Track artist count",
+  "ruleAlbumArtistCount": "Album artist count",
+  "ruleTrackTitle": "Track title",
+  "ruleAlbumTitle": "Album title",
+  "ruleGenre": "Genre",
+  "ruleYear": "Release year",
+  "ruleDate": "Release date",
+  "ruleQuality": "Quality",
+  "ruleCodec": "Codec",
+  "ruleALACStatus": "ALAC status",
+  "ruleBadFrames": "Damaged frames",
+  "ruleBitDepth": "Bit depth",
+  "ruleRate": "Sample rate",
+  "ruleLabel": "Record label",
+  "ruleComposer": "Composer",
+  "ruleImport": "Import JSON",
+  "ruleCopyJSON": "Copy JSON",
+  "ruleExport": "Export JSON",
+  "ruleExported": "JSON exported",
+  "ruleDuplicate": "Duplicate rule",
+  "ruleCopySuffix": "Copy",
+  "rulePreserveAlbum": "Keep original album name",
+  "ruleAlbumYear": "Add year to album name",
+  "ruleVisual": "Visual",
+  "ruleAICopy": "Copy AI prompt",
+  "ruleAlways": "Always apply",
+  "ruleCurrent": "This rule",
+  "ruleCombined": "All rules",
+  "rulePasteJSON": "Paste one rule or a JSON code block",
+  "ruleLocalCheck": "Checks run locally before saving",
+  "ruleValidOnly": "Valid format · No tests",
+  "ruleTestsPassed": "Tests passed",
+  "ruleTestsFailed": "Tests failed",
+  "ruleCopyDiff": "Copy differences",
+  "ruleCopyError": "Copy error",
+  "ruleMissingParameter": "Action {step} needs a value for {field}",
+  "@ruleMissingParameter": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleJSONInvalid": "Invalid rule",
+  "ruleNoAction": "Add an action to preview",
+  "ruleEditing": "Edit rule",
+  "ruleFixJSON": "Fix the JSON to continue",
+  "ruleName": "Rule name",
+  "ruleScopeBoth": "Tags & paths",
+  "ruleScopeTags": "Tags only",
+  "ruleScopePaths": "Paths only",
+  "ruleFieldApplyTo": "Apply to",
+  "ruleFieldTargetField": "Field",
+  "ruleFieldMatchMode": "Match mode",
+  "ruleFieldPattern": "Pattern",
+  "ruleFieldReplacement": "Replacement",
+  "ruleFieldTagKey": "Tag key",
+  "ruleFieldValue": "Value",
+  "ruleFieldWriteMode": "Write mode",
+  "ruleModeSuffix": "Suffix",
+  "ruleModePrefix": "Prefix",
+  "ruleModeLiteral": "Exact",
+  "ruleModeRegex": "Regex",
+  "ruleWriteSet": "Replace",
+  "ruleWriteAppend": "Append",
+  "ruleOverwriteEmpty": "If empty",
+  "rulePreviewHeading": "Live preview",
+  "rulePreviewFolder": "Album folder",
+  "rulePreviewFile": "Track file",
+  "rulePreviewCollision": "If colliding",
+  "rulePreviewNoChange": "No changes on sample track",
+  "ruleMoveUp": "Move {name} up",
+  "@ruleMoveUp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleMoveDown": "Move {name} down",
+  "@ruleMoveDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleToggleOn": "{name} on",
+  "@ruleToggleOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleDeleteTitle": "Delete “{name}”?",
+  "@ruleDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleDeleteBody": "It is removed from amdl.db and stops applying to new downloads.",
+  "storeRuleDidNotChange": "Rule “{name}” did not change: {err}",
+  "@storeRuleDidNotChange": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeRuleNotDeleted": "Could not delete rule “{name}”: {err}",
+  "@storeRuleNotDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "storeRulesDidNotReorder": "Could not reorder rules: {err}",
+  "@storeRulesDidNotReorder": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleProcExtract": "Extract text",
+  "ruleProcMap": "Map values",
+  "ruleProcNormalize": "Normalize text",
+  "ruleFieldFrom": "Source",
+  "ruleFieldOutput": "Output",
+  "ruleFieldMaxItems": "Max items",
+  "ruleFieldOverflow": "Overflow suffix",
+  "ruleFieldCaseSensitive": "Case sensitive",
+  "ruleFieldEntries": "Entries",
+  "ruleFieldOps": "Steps",
+  "ruleLimitItems": "Limit items",
+  "ruleEntryFrom": "From",
+  "ruleEntryTo": "To",
+  "ruleAddEntry": "Add entry",
+  "ruleMissingEntries": "Action {step} needs a mapping entry",
+  "@ruleMissingEntries": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleIncompleteEntry": "Action {step} needs both From and To",
+  "@ruleIncompleteEntry": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleCompilation": "Compilation",
+  "ruleAlbumTrackCount": "Album track count",
+  "ruleContentRating": "Content rating",
+  "ruleHasLyrics": "Has lyrics",
+  "ruleTrackNumber": "Track number",
+  "ruleTrackCount": "Track count",
+  "ruleDiscNumber": "Disc number",
+  "ruleDiscCount": "Disc count",
+  "ruleGenres": "Genres",
+  "ruleAudioTraits": "Audio traits",
+  "ruleOpGreaterEqual": "At least",
+  "ruleOpLessEqual": "At most",
+  "ruleOpIn": "Is one of",
+  "ruleOpNotIn": "Is not one of",
+  "ruleNormNFC": "Unicode NFC",
+  "ruleNormWidth": "Half-width",
+  "ruleNormSpace": "Collapse spaces",
+  "ruleChoiceYes": "Yes",
+  "ruleChoiceNo": "No",
+  "ruleSummaryMaxItems": "max {count}",
+  "@ruleSummaryMaxItems": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleSummaryEntries": "{count, plural, one {# entry} other {# entries}}",
+  "@ruleSummaryEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rulePreviewSample": "Preview sample",
+  "ruleSampleDefault": "Sample track",
+  "rulePreviewNoChangeTrack": "No changes on this track",
+  "ruleExportAll": "Export all",
+  "ruleBundleJSONOnly": "Import rule bundles in JSON mode",
+  "ruleBundleEditBlocked": "Import bundles via Add rule",
+  "ruleBundleCount": "{count, plural, one {# rule} other {# rules}}",
+  "@ruleBundleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleBundleValidOnly": "{count, plural, one {# rule} other {# rules}} · No tests",
+  "@ruleBundleValidOnly": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleBundleItemFallback": "Rule {index}",
+  "@ruleBundleItemFallback": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleBundleItemValid": "Valid",
+  "ruleBundleChainTests": "Chain tests",
+  "ruleImportedCount": "Imported {count, plural, one {# rule} other {# rules}}",
+  "@ruleImportedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleDuplicateEntry": "Action {index} has a duplicate key: {key}",
+  "@ruleDuplicateEntry": {
+    "placeholders": {
+      "index": {
+        "type": "String"
+      },
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleListJSONOnly": "Contains semicolons or edge spaces — edit in JSON mode",
+  "settingsNavMusicVideo": "Music videos",
+  "fieldGroupMusicVideoQuality": "Video quality",
+  "fieldGroupDRMKeys": "High-quality keys",
+  "fieldMVQualityLabel": "Max resolution",
+  "fieldMVQualityHelp": "Picks the highest tier up to this cap.",
+  "fieldMVQualityHelpNoKey": "Built-in downloads cap at 1080p; import an SL3000 or L1 key for 4K.",
+  "fieldMVQualityHelpNo4K": "Current keys cap at 1080p; import an SL3000 or L1 key for 4K.",
+  "fieldOptMV2160p": "4K (2160p)",
+  "fieldMVNeeds4KKey": "4K key",
+  "fieldMVCodecLabel": "Video codec",
+  "fieldMVCodecHelpNoKey": "Built-in downloads use H.264; import a key to unlock HEVC.",
+  "fieldMVCodecHelp4K": "4K streams use HEVC only; lower Max resolution for H.264.",
+  "fieldMVCodecHelpHEVC": "Higher efficiency and HDR support; falls back to H.264 when unavailable.",
+  "fieldMVCodecHelpH264": "Broadest player compatibility; caps at 1080p SDR.",
+  "fieldOptMVHEVC": "HEVC first",
+  "fieldOptMVH264": "H.264 first",
+  "fieldMVRangeLabel": "Dynamic range",
+  "fieldMVRangeHelpHDR": "Prefers HDR10/HLG and skips Dolby Vision.",
+  "fieldMVRangeHelpDV": "Prefers Dolby Vision for compatible displays.",
+  "fieldMVRangeHelpSDR": "Always selects SDR for consistent colors.",
+  "fieldMVRangeHelpNoKey": "Built-in downloads are SDR only; import a key for HDR.",
+  "fieldOptMVRangeHDR": "HDR first",
+  "fieldOptMVRangeDV": "Dolby Vision first",
+  "fieldOptMVRangeSDR": "SDR only",
+  "fieldMVAudioLabel": "Video audio",
+  "fieldMVAudioHelpNoKey": "Built-in downloads use stereo AAC; import a key for Atmos.",
+  "fieldMVAudioHelpAAC": "Standard stereo AAC for universal playback.",
+  "fieldMVAudioHelpAtmos": "Prefers Dolby Atmos E-AC-3; falls back to AC-3 or AAC.",
+  "fieldMVAudioHelpAC3": "Prefers Dolby Digital 5.1 AC-3; falls back to stereo AAC.",
+  "fieldOptMVAudioAAC": "Stereo AAC",
+  "fieldOptMVAudioAtmos": "Dolby Atmos first",
+  "fieldOptMVAudioAC3": "Dolby Digital first",
+  "drmPoolPrivacyHint": "Stored privately on backend; excluded from config and logs.",
+  "drmPoolEmptyTitle": "No external keys imported",
+  "drmPoolEmptyHelp": "Import .prd or .wvd files; built-in 1080p is used otherwise.",
+  "drmPoolImport": "Import key",
+  "drmPoolImporting": "Importing…",
+  "drmPoolLimitReached": "Limit reached",
+  "drmPoolVerifyAll": "Verify all",
+  "drmPoolVerifying": "Verifying…",
+  "drmPoolOrderHint": "Drag or toggle keys; compatible keys are tried top to bottom.",
+  "drmStatus4K": "4K / HDR",
+  "drmStatus1080p": "Up to 1080p",
+  "drmStatusLocalOnly": "Local check",
+  "drmStatusIncomplete": "Online verification incomplete",
+  "drmStatusRejected": "Apple rejected",
+  "drmStatusError": "Check failed",
+  "drmDetailPRChain": "Microsoft root chain verified",
+  "drmDetailWVDKeyPair": "WVD v2 key pair verified",
+  "drmDetailAppleOK": "Verified",
+  "drmDetailCapped1080p": "4K rejected; verified up to 1080p",
+  "drmActionVerify": "Verify {name}",
+  "@drmActionVerify": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "drmActionRemove": "Remove {name}",
+  "@drmActionRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "drmDeleteTitle": "Delete “{name}”?",
+  "@drmDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "drmDeleteBody": "Removed permanently; re-import the file to use it again.",
+  "settingsRequiresLocalAccount": "Requires a local account.",
+  "fieldLocalAccountOnly": "Local account only",
+  "settingsPortableConfigTitle": "Portable configuration",
+  "settingsPortableConfigHelp": "Transfers preferences without local paths or credentials",
+  "actionExportConfig": "Export",
+  "actionExportingConfig": "Exporting…",
+  "actionImportConfig": "Import",
+  "actionImportingConfig": "Importing…",
+  "dialogExportConfig": "Export configuration",
+  "dialogImportConfig": "Import configuration",
+  "settingsConfigExported": "Exported {name}",
+  "@settingsConfigExported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsConfigImported": "Imported {count, plural, one {# setting} other {# settings}}",
+  "@settingsConfigImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsConfigImportedSkipped": "Imported {count}, skipped {skipped} locked",
+  "@settingsConfigImportedSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsConfigImportedOnlySkipped": "Skipped {skipped, plural, one {# locked setting} other {# locked settings}}",
+  "@settingsConfigImportedOnlySkipped": {
+    "placeholders": {
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsConfigImportedUnchanged": "Settings already match",
+  "fieldGroupMusicVideoSubtitles": "Subtitles",
+  "fieldMVEmbedSubtitlesLabel": "Embed subtitles",
+  "fieldMVSubtitleFilesLabel": "Subtitle files",
+  "fieldMVSubtitleSRT": "SRT",
+  "fieldMVSubtitleVTT": "WebVTT",
+  "playerCaptions": "Subtitles",
+  "playerCaptionsOff": "Off",
+  "playerCaptionsOffset": "Timing",
+  "playerCaptionsEarlier": "Earlier 0.1s",
+  "playerCaptionsLater": "Later 0.1s",
+  "playerCaptionsReset": "Reset timing",
+  "videoStageResolve": "Resolve",
+  "videoStageDownload": "Download",
+  "videoStageDecrypt": "Decrypt",
+  "videoStagePackage": "Package",
+  "videoStageSave": "Save",
+  "videoLogShowAll": "Show all ({count})",
+  "@videoLogShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "videoLogCollapse": "Collapse",
+  "videoActivityCount": "Activity ({count})",
+  "@videoActivityCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sidebarBreakingUpdate": "Breaking update",
+  "updatesLevelBreaking": "Breaking",
+  "updatesLevelImportant": "Important",
+  "updatesLevelStandard": "Update",
+  "updatesAvailableBreaking": "v{version} has breaking changes · review before installing",
+  "updatesAvailableBreakingAutoPaused": "v{version} has breaking changes · auto-install paused",
+  "updatesAvailableImportant": "v{version} is available · includes upgrade notes",
+  "updatesReviewAndInstall": "Review & install",
+  "updatesInstallManually": "Install manually",
+  "updatesBreakingBannerAutoPaused": "Auto-install paused for this breaking update. Review and install manually.",
+  "updatesBreakingBanner": "This release includes breaking changes. Review them before installing.",
+  "updatesManualInstallBannerAutoPaused": "Auto-install paused for this release. Review notes and install manually.",
+  "updatesNotesEmpty": "Release notes are unavailable. Open GitHub to read the full changelog.",
+  "updatesViewOnGitHub": "View on GitHub",
+  "updatesOpenOnGitHub": "Open on GitHub",
+  "updatesNotesMultiVersion": "Includes {count} releases",
+  "accountProtectionKeychain": "Credentials encrypted with macOS Keychain",
+  "accountProtectionWinCred": "Credentials encrypted with Windows Credential Manager",
+  "accountProtectionLinuxKeyring": "Credentials encrypted with system keyring",
+  "accountProtectionEnvKey": "Credentials encrypted with environment key",
+  "accountProtectionFile": "Credentials stored in local files (0600)",
+  "accountProtectionFileUnsupported": "Local files (0600) · system vault unavailable",
+  "accountProtectionFileCanceled": "Local files (0600) · keyring unlock canceled",
+  "accountProtectionFileDegraded": "Local files (0600) · keyring unavailable",
+  "accountStatusLocked": "Credentials locked",
+  "accountNoticeLocked": "Locked credentials cannot be unlocked with the current key. Reset and sign in again.",
+  "sidebarAccountLocked": "Credentials locked",
+  "accountResetAndSignIn": "Reset & sign in",
+  "accountResetAndSignInFor": "Reset locked credentials for {name}",
+  "@accountResetAndSignInFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountResetConfirmVerb": "Reset",
+  "accountResetLockedTitle": "Reset credentials for {name}?",
+  "@accountResetLockedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountResetLockedBody": "Removes the locked credential files so you can sign in again.",
+  "accountExportCredentialsEllipsis": "Export credentials…",
+  "accountImportCredentialsEllipsis": "Import credentials…",
+  "actionExport": "Export",
+  "actionOverwrite": "Overwrite",
+  "accountExportTitle": "Export credentials for {name}?",
+  "@accountExportTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountExportBody": "The ZIP contains unencrypted login credentials. Keep it private.",
+  "accountExportSaved": "Exported credentials to {name}",
+  "@accountExportSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountImportOverwriteTitle": "Overwrite existing account?",
+  "accountImportOverwriteBody": "This replaces the saved credentials for this account.",
+  "accountImportSuccess": "Imported account {name}",
+  "@accountImportSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dialogExportCredentials": "Export account credentials",
+  "dialogImportCredentials": "Import account credentials",
+  "cloudOpen": "Upload to cloud",
+  "cloudUploadedButton": "Uploaded",
+  "cloudRecord": "Upload to cloud…",
+  "cloudFromPage": "Transfer to another account",
+  "cloudUploadTitle": "Upload to cloud",
+  "cloudTransferTitle": "Transfer to another account",
+  "cloudUploadedTitle": "Uploaded tracks",
+  "cloudEditTitle": "Edit track metadata",
+  "cloudTarget": "Target account",
+  "cloudSourceRegion": "From {region}",
+  "cloudChangeFile": "Change",
+  "cloudChangeCover": "Replace cover",
+  "cloudEditMetadata": "Edit metadata",
+  "cloudEditAlbumMeta": "Edit album info",
+  "cloudDropTitle": "Drop audio files or an album folder",
+  "cloudDropHint": "M4A, MP3 or FLAC · up to 200 MiB per track",
+  "cloudDropToUpload": "Drop to upload to cloud",
+  "cloudChooseFiles": "Choose files",
+  "cloudChooseFolder": "Choose folder",
+  "cloudAddMore": "Add files",
+  "cloudClearFiles": "Clear",
+  "cloudScanningFiles": "Reading audio files…",
+  "cloudNoAudioFound": "No supported M4A, MP3 or FLAC files found.",
+  "cloudSkippedFiles": "Skipped {count} unsupported or oversized files.",
+  "cloudBatchTruncated": "Showing the first {max} tracks from this selection.",
+  "cloudTrackExists": "In cloud",
+  "cloudBatchSummary": "{count} tracks · {size}",
+  "cloudStartUploadCount": "Upload {count} tracks",
+  "cloudDone": "Done",
+  "cloudInvalidFile": "Choose an M4A, MP3 or FLAC file up to 200 MiB.",
+  "cloudInvalidCover": "Choose a JPEG or PNG image up to 32 MiB.",
+  "cloudReadFailed": "Couldn’t read the audio file.",
+  "cloudCheckingDuplicate": "Checking cloud library…",
+  "cloudDuplicateSingle": "This track is already in this account’s cloud library.",
+  "cloudDuplicateAll": "All tracks are already in this account’s cloud library.",
+  "cloudDuplicatePartial": "{count} tracks are already in this account’s cloud library.",
+  "cloudStartUpload": "Upload",
+  "cloudUploadAnyway": "Upload anyway",
+  "cloudUploadSkipExisting": "Upload remaining ({count})",
+  "cloudUploadAllAgain": "Re-upload all",
+  "cloudUploading": "Uploading…",
+  "cloudCheckingRegion": "Checking availability in {region}…",
+  "cloudVerdictAllCatalog": "All {count} tracks are in {region} and can be added directly.",
+  "cloudVerdictAllUpload": "Restricted in {region}; will download {count} from {source} and upload.",
+  "cloudVerdictMixed": "{catalog} in {region}; {upload} restricted and will download & upload.",
+  "cloudVerdictAlreadyUploaded": "All tracks are already uploaded to {region}.",
+  "cloudVerdictNoneAvailable": "No transferable tracks found for {region}.",
+  "cloudNoSourceAccount": "No active {source} account to download restricted tracks.",
+  "cloudQuality": "Upload quality",
+  "cloudLocal": "Local files",
+  "cloudTemp": "Temp only",
+  "cloudKeep": "Keep in library",
+  "cloudPlaylist": "New playlist name (optional)",
+  "cloudAlacWarning": "Some Apple Music clients may not play uploaded ALAC files.",
+  "cloudCatalog": "Add to library",
+  "cloudMissing": "Download & upload",
+  "cloudReuse": "Already uploaded",
+  "cloudUnavailable": "Unavailable",
+  "cloudAddToLibrary": "Add to {region} library",
+  "cloudDownloadAndUpload": "Download & upload",
+  "cloudStartTransfer": "Start transfer",
+  "cloudStarting": "Starting…",
+  "cloudNoTracks": "No uploaded tracks yet",
+  "cloudEdit": "Edit",
+  "cloudConfirmDelete": "Confirm delete",
+  "cloudDeleteWarning": "Remove from all devices?",
+  "cloudFieldTitle": "Title",
+  "cloudFieldArtist": "Artist",
+  "cloudFieldAlbum": "Album",
+  "cloudFieldAlbumArtist": "Album artist",
+  "cloudFieldGenre": "Genre",
+  "cloudFieldComposer": "Composer",
+  "cloudFieldComment": "Comment",
+  "cloudFieldYear": "Year",
+  "cloudFieldTrack": "Track",
+  "cloudFieldDisc": "Disc",
+  "cloudFieldCompilation": "Compilation",
+  "cloudFieldRating": "Rating",
+  "cloudYes": "Yes",
+  "cloudNo": "No",
+  "cloudSidebarUploading": "Uploading · {done}/{total}",
+  "cloudSidebarTransferring": "To {region} · {done}/{total}",
+  "cloudSidebarQueued": "Queued for cloud",
+  "cloudSidebarFailed": "Cloud task failed",
+  "cloudToastUploaded": "Uploaded {title} to cloud",
+  "cloudToastTransferred": "Transferred {title} to {region}",
+  "navRecognize": "Recognize",
+  "recognizeDropTitle": "Identify a clip",
+  "recognizeDropHint": "M4A, MP3, FLAC, WAV, or video clips (3s+)",
+  "recognizePickFile": "Choose audio file",
+  "recognizeChooseAnother": "Choose file",
+  "recognizeDecoding": "Extracting fingerprint…",
+  "recognizeMatching": "Matching catalog…",
+  "recognizeNoMatchTitle": "No match found",
+  "recognizeNoMatchHint": "Try a clearer part of the song",
+  "recognizeMatchedAt": "Matched at {time}",
+  "recognizeOpenAlbum": "Open album",
+  "recognizeSearchCatalog": "Search catalog",
+  "recognizeOtherEditions": "Other editions",
+  "recognizeHistory": "Recent matches",
+  "recognizePlay": "Play",
+  "recognizeInvalidFile": "Unsupported audio clip or file exceeds 64 MiB",
+  "recognizeClearHistory": "Clear",
+  "recognizeListen": "Listen now",
+  "recognizeListenAgain": "Listen",
+  "recognizeStop": "Stop",
+  "recognizeListeningTitle": "Listening…",
+  "recognizeEmptyTitle": "Tap to identify",
+  "recognizeEmptyHint": "Drop an audio or video clip of at least 3 seconds",
+  "recognizeMicSource": "Microphone",
+  "recognizeShowMoreEditions": "Show {count} more editions",
+  "recognizeShowLessEditions": "Show fewer",
+  "recognizeInLibrary": "In Library",
+  "recognizeDownloaded": "Downloaded",
+  "recognizeSourceMic": "Microphone",
+  "recognizeSourceSystem": "System audio",
+  "recognizeSourceTab": "Tab audio",
+  "recognizeListeningSystemTitle": "Listening to system audio…",
+  "recognizeListeningTabTitle": "Listening to tab audio…",
+  "recognizeSilenceHint": "No sound detected. Check the source.",
+  "recognizeAutoPlay": "Continue playing",
+  "recognizeAutoPlayHint": "Continue playback at the live timestamp right after matching"
+}

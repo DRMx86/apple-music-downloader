@@ -1,0 +1,782 @@
+// Package ui builds the desktop app's screens with MyGo's native UI, to the
+// design canvas: home with its one field for links and catalog search, the
+// queue with the album-lit "downloading now" hero, the album page, settings,
+// system, the menu bar panel, and their empty, loading and error states, dark
+// and light.
+package ui
+
+import (
+	"runtime"
+	"time"
+
+	"github.com/SyngUp/amcore-hiro-go/cloudlibrary"
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/artwork"
+	"amdl/apps/desktop/internal/cliinstall"
+	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/motion"
+	"amdl/apps/desktop/internal/setup"
+	"amdl/apps/desktop/internal/shell"
+	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/updater"
+	"amdl/apps/desktop/internal/widgets"
+	"amdl/apps/desktop/locales"
+	"amdl/internal/client"
+	"amdl/internal/fontpack"
+	"amdl/internal/themes"
+)
+
+// Screen is a page of the main window.
+type Screen int
+
+// Screens. Home, the zero Screen, is the one the window opens on.
+const (
+	ScreenHome Screen = iota
+	ScreenQueue
+	ScreenSettings
+	// ScreenAlbum is the one page of an album and of a download (OpenAlbum,
+	// OpenJob).
+	ScreenAlbum
+	// ScreenSetup checks and installs what a mode needs (OpenSetup).
+	ScreenSetup
+	// ScreenLibrary is amdl's records and the Apple Music library.
+	ScreenLibrary
+	// ScreenRecognize identifies songs from audio clips.
+	ScreenRecognize
+)
+
+// Actions are what the screens ask of the app around them.
+type Actions interface {
+	// ApplySettings saves the settings and, when the mode or its address
+	// changed, connects again.
+	ApplySettings(s mode.Settings)
+	// TestServer runs a connection test and hands its checks back on the UI
+	// thread.
+	TestServer(address string, done func([]mode.Check))
+	// Reveal shows a file or folder of the backend's machine in the file
+	// manager, when it is this computer.
+	Reveal(path string)
+	// CopyText puts text on the clipboard.
+	CopyText(s string)
+	// ClipboardText returns the plain text or URLs currently on the clipboard.
+	ClipboardText() string
+	// ChooseFolder asks for a folder of this computer, starting at start,
+	// and hands it to done on the UI thread unless the user cancels.
+	ChooseFolder(start string, done func(dir string))
+	// ShowWindow brings the main window forward, closing the tray panel.
+	ShowWindow()
+	// FitPanel sizes the tray panel to its content's height in DIPs.
+	FitPanel(height float32)
+	// Starting reports a standalone backend that is starting, and StartErr
+	// why the last start failed.
+	Starting() bool
+	StartErr() string
+	// Shared names the backend another program on this computer runs, such
+	// as amdl service, which standalone mode uses instead of its own; "" when
+	// the app runs its own.
+	Shared() string
+	// Reconnect connects to the backend the settings name again, restarting
+	// the one standalone mode runs, so that it picks up a guest or a tool
+	// installed since it started.
+	Reconnect()
+	// ChooseFile asks for a file of this computer and hands it to done on
+	// the UI thread unless the user cancels.
+	ChooseFile(title string, done func(path string))
+	// ExportRuleJSON saves a rule on the client. Cancellation returns false, nil.
+	ExportRuleJSON(filename, data string, done func(saved bool, err error))
+	// ExportDiagnostics exports a sanitized troubleshooting .zip bundle off the
+	// UI thread (native save dialog on desktop, browser file download on
+	// js/wasm), calling done on the UI thread with the saved path or filename,
+	// or an error message (both empty if cancelled).
+	ExportDiagnostics(done func(path, err string))
+	// ExportPortableConfig downloads portable preferences JSON from the backend
+	// and saves it on the client (native save dialog or browser download).
+	// Both arguments are empty when the user cancels.
+	ExportPortableConfig(done func(savedName, errText string))
+	// ImportPortableConfig picks a portable preferences JSON file on the client
+	// and posts it to POST /api/v1/config/import, updating the store snapshot.
+	// cancelled is true when the user dismisses the file picker.
+	ImportPortableConfig(done func(res client.ConfigImportResult, cancelled bool, errText string))
+	// CanManageLocalCredentials reports whether in-process local account
+	// credential export, import, and locked-account reset are available
+	// (true only when Desktop owns its embedded backend).
+	CanManageLocalCredentials() bool
+	// ExportAccountBundle exports validated plaintext credentials for selector
+	// into a user-chosen .zip file (0600 permissions) off the UI thread.
+	// Both arguments are empty when cancelled.
+	ExportAccountBundle(selector, defaultName string, done func(savedName, errText string))
+	// ImportAccountBundle opens a native file picker (.zip or raw .json files)
+	// and imports the account in-process.
+	ImportAccountBundle(done func(res AccountImportResult))
+	// ImportWrapperDir opens a native folder picker for a legacy Wrapper or
+	// Native Lite data directory and imports the account in-process.
+	ImportWrapperDir(done func(res AccountImportResult))
+	// ResetLockedAccount explicitly removes confirmed credential files for a
+	// locked account in-process so the user can sign in again.
+	ResetLockedAccount(selector string, done func(errText string))
+	// OpenURL opens a web page in the browser.
+	OpenURL(url string)
+	// ChosenLocale returns the explicit locale chosen by the user, or "" while
+	// following the system language.
+	ChosenLocale() string
+	// SetLocale switches the app's UI language at once ("" follows the system).
+	SetLocale(tag string)
+	// ClearLegacyWrapper removes pre-2.4 local wrapper leftovers off the UI
+	// thread, starts the clean embedded backend, and calls done on the UI
+	// thread with "" on success or an error string on failure.
+	ClearLegacyWrapper(done func(err string))
+	// SkipLegacyWrapper dismisses the v2.4 upgrade guide without modifying the
+	// existing wrapper config and starts the backend as configured.
+	SkipLegacyWrapper()
+	// CLIStatus returns the current desktop-bundled `amdl` CLI install status.
+	CLIStatus() cliinstall.Status
+	// InstallCLI installs the desktop-bundled `amdl` CLI into PATH off the UI
+	// thread, calling done on the UI thread with the refreshed status and any
+	// error message (empty on success or user cancellation).
+	InstallCLI(force bool, done func(cliinstall.Status, string))
+	// UninstallCLI removes the desktop-installed `amdl` CLI off the UI thread,
+	// calling done on the UI thread with the refreshed status and any error.
+	UninstallCLI(done func(cliinstall.Status, string))
+	// FontPackStatus returns the optional IBM Plex Sans SC/JP pack status.
+	FontPackStatus() fontpack.Status
+	// InstallFontPack downloads and verifies the optional IBM Plex Sans SC/JP pack.
+	InstallFontPack()
+	// UninstallFontPack removes the managed font pack cache.
+	UninstallFontPack()
+	// PlexFontsReady reports whether IBM Plex Sans SC/JP faces are loaded.
+	PlexFontsReady() bool
+	// RedeemWrapperTicket exchanges a one-time connect ticket at
+	// POST <server>/connect/redeem off the UI thread (only after explicit user
+	// confirmation) and calls done on the UI thread.
+	RedeemWrapperTicket(server, ticket string, done func(WrapperRedeemResult))
+}
+
+// WrapperConnectRequest holds a validated amdl://wrapper/connect deep link
+// awaiting explicit user confirmation before any network I/O or config write.
+type WrapperConnectRequest struct {
+	Server string // canonical validated base URL (e.g. https://hm.amdl.dev)
+	Host   string // authoritative host shown in confirmation UI (e.g. hm.amdl.dev)
+	Ticket string // one-time ticket (ticket mode)
+	Token  string // static bearer token (direct mode)
+	Name   string // optional display label hint only
+}
+
+// WrapperRedeemResult reports the outcome of POST <server>/connect/redeem.
+type WrapperRedeemResult struct {
+	Address      string
+	Token        string
+	Name         string
+	Tier         string
+	ServerMaxRPS float64
+	HTTPStatus   int
+	Err          string
+}
+
+// AccountImportResult reports the outcome of an in-process account credential
+// bundle import.
+type AccountImportResult struct {
+	Cancelled      bool
+	Exists         bool
+	AccountID      string
+	AccountName    string
+	Region         string
+	Warnings       []string
+	Err            string
+	RetryOverwrite func(done func(AccountImportResult))
+}
+
+// PickedAudioFile represents one local audio file picked or dropped for Apple
+// Music Cloud Library upload. Native desktop builds supply Path (streamed
+// lazily from disk); browser/Wasm builds and tests supply Data in memory.
+type PickedAudioFile struct {
+	Name       string
+	Path       string
+	Data       []byte
+	Size       int64
+	SHA256Hex  string
+	Probed     cloudlibrary.UploadMetadata
+	HasArtwork bool
+	Artwork    []byte
+}
+
+// AudioSelection is the normalized result of selecting files, choosing an
+// album folder, or dropping files/folders from the OS.
+type AudioSelection struct {
+	Files       []PickedAudioFile
+	FolderName  string
+	FolderCover []byte
+	Skipped     int
+	Truncated   bool
+	Err         string
+}
+
+// App is the main window's view and the state of its screens. Use it on the
+// UI thread.
+type App struct {
+	cloud *cloudForm
+	sig   appSignals
+
+	Store *store.Store
+	Art   *artwork.Cache
+	// Motion plays motion covers; nil shows the stills only.
+	Motion   *motion.Cache
+	Settings mode.Settings
+	Dirs     mode.Dirs
+	Act      Actions
+	// Setup checks and installs what standalone mode needs here.
+	Setup *setup.Setup
+	// Updater checks for and installs desktop app updates.
+	Updater *updater.Updater
+	// Player is shared by desktop and Wasm hosts that provide playback.
+	Player *Playback
+	// AppVersion holds the running desktop build's version string (preferring
+	// mygo.App.Version() over buildinfo.Get().Version) for release welcome
+	// titles and last-seen persistence.
+	AppVersion string
+	// Theme overrides the system appearance for screenshots: "light",
+	// "dark", or "" to follow the settings.
+	Theme string
+	// NoMotion shows stills in place of motion covers, for a render of the
+	// view beside its window.
+	NoMotion bool
+	// Opaque is set while the desktop asks for opaque surfaces (Reduce
+	// Transparency, Windows's transparency effects off): the sidebar draws
+	// its own ground over the window's material.
+	Opaque bool
+	// Demo is set while the app runs the demo (package demo): there is no
+	// backend of this computer to offer.
+	Demo bool
+	// BrowserConsole is set while the app runs as the production /wasm/ web
+	// console hosted by amdl serve. Desktop-only controls (standalone mode,
+	// cross-origin URL editor, local filesystem reveal/export) stay hidden and
+	// a switch back to the classic web console is offered.
+	BrowserConsole bool
+	// SwitchToClassicConsole switches a BrowserConsole session back to
+	// ../console/ and updates the server preference cookie.
+	SwitchToClassicConsole func()
+	// The public standalone browser host runs a real backend, unlike Demo.
+	BrowserDemo *BrowserDemo
+	// BrowserFiles replaces host path editors only for in-browser backends.
+	BrowserFiles *BrowserFiles
+	// MarkWASMWelcomeSeen records the current AMDL version in this browser's
+	// localStorage once the user dismisses the first-time WASM console welcome.
+	MarkWASMWelcomeSeen func(version string)
+	// MarkBrowserSetupDone records in localStorage that the self-hosted
+	// standalone browser app completed or skipped its first-run setup screen.
+	MarkBrowserSetupDone func()
+	// NotifyPermission reports the browser's HTML5 notification capability and
+	// permission state (nil on native desktop builds).
+	NotifyPermission func() shell.NotifyPermission
+	// RequestNotifyPermission triggers Notification.requestPermission inside
+	// the active user gesture and invokes done on the UI thread.
+	RequestNotifyPermission func(done func(shell.NotifyPermission))
+	// PickImageFile opens a native or browser file chooser for PNG/JPEG/WebP
+	// theme background images and invokes done on the UI thread.
+	PickImageFile func(done func(name, contentType string, data []byte, err string))
+	// PickDRMFile opens a native or browser file chooser for PlayReady (.prd)
+	// or Widevine (.wvd) device credentials and invokes done on the UI thread.
+	PickDRMFile func(done func(name string, data []byte, err string))
+	// PickAudioFiles opens a native or browser multi-file chooser for
+	// M4A/MP3/FLAC audio files to upload to Apple Music Cloud Library.
+	PickAudioFiles func(done func(AudioSelection))
+	// PickAudioFolder opens a native or browser folder chooser and recursively
+	// scans M4A/MP3/FLAC audio files inside the selected folder(s).
+	PickAudioFolder func(done func(AudioSelection))
+	// ScanAudioPaths recursively scans OS-dropped file and folder paths off
+	// the UI thread and invokes done on the UI thread.
+	ScanAudioPaths func(paths []string, done func(AudioSelection))
+	// PickRecognizeFile opens a native or browser file chooser for audio/video
+	// clips to recognize and invokes done on the UI thread.
+	PickRecognizeFile func(done func(name string, data []byte, err string))
+	// ReadRecognizePath reads a local dropped file path off the UI thread.
+	ReadRecognizePath func(path string, done func(name string, data []byte, err string))
+	// DecodeRecognizeAudio optionally decodes audio to 16 kHz mono PCM on the
+	// client (used in browser Wasm to avoid uploading raw audio files).
+	DecodeRecognizeAudio func(name string, data []byte, done func(pcm []int16, err string))
+	// StartAudioCapture begins live 16 kHz mono capture from either the
+	// microphone or system loopback audio and returns an idempotent stop
+	// function that immediately releases the hardware input.
+	StartAudioCapture func(source AudioCaptureSource, onChunk func(pcm []int16, level float32), onError func(msg string)) (stop func(), err error)
+	// CanCaptureSystemAudio reports whether system (or browser tab) audio
+	// loopback capture is supported on the current platform/OS version.
+	CanCaptureSystemAudio func() bool
+	// SystemAudioIsTabOnly indicates browser getDisplayMedia primarily targets
+	// a browser tab (macOS/Linux Chromium) rather than whole-OS system audio.
+	SystemAudioIsTabOnly bool
+	// micStop holds the active capture stop handle, if any.
+	micStop func()
+	micSeq  uint64
+	// DemoScenario, when non-nil in interactive demo / WASM builds (never in
+	// -shots or tests), handles switching upgrade guide showcase scenarios.
+	DemoScenario func(name string)
+	// DemoActiveScenario names the active interactive demo scenario pill.
+	DemoActiveScenario string
+	// PageMotion moves the album page in and out over the screen it opens
+	// from (flight.go), glides shared search groups between Overview and a
+	// single group (groupMotion), and slides independent segmented views
+	// between tabs (switch_motion.go); without it the screens change at once,
+	// as tests need, whose clock stands still between Advances.
+	PageMotion bool
+	// EdgeFades fades the scroll containers' edges (scrollArea) through a
+	// shader, which a GPU draws in no time and a headless Tester runs on
+	// the CPU many times slower than the rest of a frame: tests that look
+	// at the edges set it.
+	EdgeFades bool
+	// FlatBackdrop leaves the backdrop's lit discs out (widgets.Backdrop's
+	// Flat), whose shader a headless Tester runs on the CPU for every pixel
+	// of every frame, a frame's most part: tests that do not look at the
+	// light set it.
+	FlatBackdrop bool
+
+	Screen Screen
+	// trail holds the screens Back returns to, the last one on top: the
+	// album screen pushes the one it was opened from.
+	trail []Screen
+	// pageKey is the album and download the album screen last opened on,
+	// albumSeen the album's download as it was then (followAlbumJob),
+	// openedByJob records whether the screen was opened directly via OpenJob,
+	// and fromLibraryAlbum marks an album opened from the Apple Library tab
+	// whose Hit.TrackCount is a saved-song subset count until SearchReady.
+	pageKey          string
+	albumSeen        string
+	openedByJob      bool
+	fromLibraryAlbum bool
+	copiedURL        string
+	copiedAt         time.Time
+	// fly is the album page's way in and out.
+	fly flight
+	// queueHeroCoverEl tracks the mounted Queue hero cover so Backdrop can
+	// composite its soft drop shadow in float32 before dithering (0-FBO).
+	queueHeroCoverEl   ui.Element
+	mainBackdropShadow widgets.BackdropShadowSource
+	growBackdropShadow widgets.BackdropShadowSource
+	// tune is how the album page grows, which the tuning panel changes.
+	tune motionTune
+	// Tab is the queue's filter, and tabShown the one its list last read for.
+	Tab      int
+	tabShown int
+	qf       queueForm
+
+	// winW is the window's width as last built; compact is set while the
+	// page is narrower than compactContent. openNarrow is set while the
+	// user keeps the sidebar open in a window too narrow for it.
+	winW       float32
+	compact    bool
+	openNarrow bool
+
+	// ScrollbarsAlways shows the scroll thumbs at all times, as the desktop
+	// does where its setting says so; otherwise they show while a list
+	// moves (scrollbars).
+	ScrollbarsAlways bool
+	// scrolls are the places of the scroll containers by key, scrollSeen
+	// where each was last built, and scrolledAt when one last moved.
+	scrolls       map[string]*ui.ScrollState
+	scrollSeen    map[string]float32
+	scrolledAt    time.Time
+	appliedThemes map[*ui.Context]appliedTheme
+	darkMemos     map[*ui.Context]*ui.Memo[bool]
+	backdropLit   *ui.Memo[bool]
+
+	albumList       *ui.ScrollState
+	albumListKey    string
+	discReveal      discRevealState
+	activityList    *ui.ScrollState
+	activityListKey string
+	lib             libraryForm
+
+	artistConfirmOpen bool
+	artistConfirm     artistDownloadConfirm
+	// field is home's field, and fieldTxt its text, which follows the
+	// store's Omni.Text.
+	field    *ui.TextAreaElement
+	fieldTxt string
+	// fieldDrawn is the height the field was dragged to, in DIPs, which it
+	// keeps whatever its text until it empties; 0 while it fits its text.
+	fieldDrawn float32
+	// docked is whether home's field was at the top as home last built it,
+	// and dockedAt when it last went there.
+	docked   bool
+	dockedAt time.Time
+	// focusField asks home to put the keyboard in its field as it builds
+	// it, in the view that does: a render beside the window binds the
+	// field too, which an unaddressed Handle.Focus refuses.
+	focusField            bool
+	set                   settingsForm
+	mobileSettingsPending string
+	su                    setupForm
+	// searchSel is the HitKey of the hit the search acts on; searchReveal
+	// scrolls it into view once, after the keyboard moved it. searchKeyed
+	// is set while the keys chose it, which rings it: one chosen otherwise,
+	// as the album Back returns to, is only where the keys go on from.
+	searchSel    string
+	searchReveal bool
+	searchKeyed  bool
+	// gridFocus holds keyboard focus while browsing search results so
+	// arrow keys navigate the 2D grid without keeping a second focus ring
+	// on the search field. tabsTrack/activeTab and artistBack connect the
+	// top bar into the same vertical flow; tabsKeyed/backKeyed show their
+	// focus ring when entered via Up even if focus arrived after a click.
+	gridFocus          ui.Element
+	tabsTrack          ui.Element
+	activeTab          ui.Element
+	artistBack         ui.Element
+	focusGrid          bool
+	focusTabs          bool
+	focusArtistBack    bool
+	tabsKeyed          bool
+	backKeyed          bool
+	artistOpenedByKeys bool
+	// searchWidth is the results container's last laid-out width, in DIPs,
+	// so 2D grid navigation uses the exact rendered column count.
+	searchWidth float32
+	// keys are the window and panel shortcuts' actions (shortcuts, Panel).
+	keys struct{ toggle, field, home, queue, library, settings, tune, panelPaste func() }
+	// searchSlide and artistSlide drive unified 140 ms directional micro-slides
+	// for search single-group/region switches and artist shelf switches;
+	// overviewGlide scopes Overview <-> single-group shared-element transitions
+	// to active tab switches so resizes and sidebar slides never lag or overlap.
+	searchSlide   searchSlideState
+	overviewGlide overviewGlideState
+	artistSlide   artistSlideState
+	// artistFly moves an artist's avatar between its search tile and the
+	// inline artist header while the two views crossfade.
+	artistFly artistFlight
+	// texts keeps the words lists made, for the frames after (words),
+	// scoped to textsLocale so locale switches never show stale cached strings.
+	texts       texts
+	textsLocale string
+	// deleting is the job whose delete waits for its dialog's answer;
+	// deleteOpen keeps the dialog up.
+	deleting   *store.Job
+	deleteOpen bool
+	// removing is the record whose removal waits for its dialog's answer;
+	// removeOpen keeps the dialog up.
+	removing   *store.Record
+	removeOpen bool
+	// clearAsk is the bulk queue/history clear waiting for its dialog's answer;
+	// clearOpen keeps the dialog up.
+	clearAsk  *queueClearAsk
+	clearOpen bool
+	// asking is the download whose sheet is up, or nil.
+	asking *downloadAsk
+	// qd is a queued job dragged through Up next.
+	qd queueDrag
+	// linkOver is set while links dragged from another app are over the
+	// window; dropping is the dropped link being looked up since
+	// dropSince, tracked by monotonic request id dropSeq and store
+	// connection generation dropConnGen.
+	linkOver    bool
+	fileOver    bool
+	dropping    string
+	dropSince   time.Time
+	dropSeq     uint64
+	dropConnGen uint64
+	// hookAsk is the hook sheet that is up, or nil.
+	hookAsk *hookSheet
+	// ruleAsk is the processing-rule sheet that is up, or nil.
+	ruleAsk *ruleSheet
+	// updateNotesOpen shows the in-app structured release notes dialog.
+	updateNotesOpen bool
+	wrapperConnect  *wrapperConnectState
+	// nowShown is the job the sidebar's now card shows, kept while the
+	// card closes after it.
+	nowShown *store.Job
+	// nowHandoff holds the just-finished running job briefly while a queued
+	// job is about to be claimed by the backend worker (typically 1-16ms),
+	// preventing a 1-frame latestHero flash and sidebar nowSlot bounce.
+	nowHandoff      *store.Job
+	nowHandoffUntil time.Time
+	// heroNamesW is how wide each queue hero's names were last laid out,
+	// the one downloading now's and the latest download's, which its
+	// title breaks at (titleBreak).
+	heroNamesW [2]float32
+	// panelH is the height the tray panel was last fitted to.
+	panelH float32
+	// wallpapers caches decoded custom background image bitmaps.
+	wallpapers *wallpaperCache
+	// themeEd holds the in-place Appearance Theme Studio live draft state.
+	themeEd *themeEditorState
+}
+
+// registerDarkMemo creates the single per-window Memo reading c.Theme().Dark
+// so non-dark theme updates (such as inactive-window dimming) never wake WCAG,
+// backdrop, or flight consumers.
+func (a *App) registerDarkMemo(c *ui.Context) *ui.Memo[bool] {
+	a.ensureSignals()
+	m := ui.NewMemo(func() bool {
+		return a.resolveDark(c)
+	})
+	if a.darkMemos == nil {
+		a.darkMemos = map[*ui.Context]*ui.Memo[bool]{}
+	}
+	a.darkMemos[c] = m
+	ui.OnCleanup(func() { delete(a.darkMemos, c) })
+	return m
+}
+
+func (a *App) effectiveAppearanceMode() string {
+	if a.themeEd != nil && a.themeEd.open && (a.themeEd.previewSide == "light" || a.themeEd.previewSide == "dark") {
+		return a.themeEd.previewSide
+	}
+	return a.effectiveTheme()
+}
+
+func (a *App) activeThemeSelection() themes.Selection {
+	if a.Store != nil && a.Store.Themes.Active.ThemeID != "" {
+		return a.Store.Themes.Active
+	}
+	return themes.Selection{ThemeID: "default"}
+}
+
+// themeByID borrows the current definition. Editors clone it before writing.
+func (a *App) themeByID(id string) *themes.Theme {
+	if id == "" {
+		id = "default"
+	}
+	if a.Store != nil {
+		if custom := a.Store.Themes.CustomTheme(id); custom != nil {
+			return custom
+		}
+	}
+	if preset := builtinTheme(id); preset != nil {
+		return preset
+	}
+	return builtinTheme("default")
+}
+
+// activeThemeDefFor returns a read-only view for this render.
+func (a *App) activeThemeDefFor(dark bool) *themes.Theme {
+	if a.themeEd != nil && a.themeEd.open {
+		return &a.themeEd.draft
+	}
+	sel := a.activeThemeSelection()
+	id := sel.ThemeID
+	if dark && sel.DarkThemeID != "" {
+		id = sel.DarkThemeID
+	} else if !dark && sel.LightThemeID != "" {
+		id = sel.LightThemeID
+	}
+	return a.themeByID(id)
+}
+
+func (a *App) activeThemeDef() *themes.Theme {
+	return a.activeThemeDefFor(a.isDark(a.sig.ctx))
+}
+
+func (a *App) resolveDark(c *ui.Context) bool {
+	dark := true
+	if c != nil {
+		dark = c.Theme().Dark
+	}
+	if a.sig.ready {
+		_ = a.sig.theme.Get()
+		_ = a.sig.revThemeDraft.Get()
+	}
+	switch a.effectiveAppearanceMode() {
+	case "light":
+		return false
+	case "dark":
+		return true
+	default:
+		return dark
+	}
+}
+
+// isDark reports whether c's window theme is dark, subscribing reactive
+// callers to the per-window dark Memo rather than raw c.Theme().
+func (a *App) isDark(c *ui.Context) bool {
+	if c != nil {
+		if m := a.darkMemos[c]; m != nil {
+			return m.Get()
+		}
+	}
+	return a.resolveDark(c)
+}
+
+// rawTokens returns the concrete sRGB Tokens for c's active appearance and
+// active theme (for WCAG contrast, backdrop shaders, and per-frame flight
+// color interpolation).
+func (a *App) rawTokens(c *ui.Context) *Tokens {
+	if a.sig.ready {
+		_ = a.sig.revThemes.Get()
+		_ = a.sig.revThemeDraft.Get()
+	}
+	dark := a.isDark(c)
+	th := a.activeThemeDefFor(dark)
+	var osAccent style.Color
+	if c != nil {
+		osAccent = ui.Untrack(func() style.Color { return c.Preferences().Accent })
+	}
+	tok := CompileTokens(th, dark, osAccent)
+	return &tok
+}
+
+// tokens returns the concrete sRGB colors of the current appearance.
+func (a *App) tokens() *Tokens {
+	return a.tokensFor(a.uiCtx())
+}
+
+func (a *App) tokensFor(c *ui.Context) *Tokens {
+	return a.rawTokens(c)
+}
+
+// autoFocusHome reports whether navigating into Home should automatically
+// focus the search field. Browser/WASM sessions skip automatic focus so mobile
+// browsers do not immediately pop up the on-screen keyboard on entry; explicit
+// actions (tapping the field or pressing Cmd/Ctrl+L) still focus it.
+func (a *App) autoFocusHome() bool {
+	return runtime.GOOS != "js" && !a.BrowserConsole && a.BrowserDemo == nil && !a.isTouchNow()
+}
+
+// Go switches the main window to a screen, forgetting where Back would
+// return. Home puts the keyboard in its field on desktop.
+func (a *App) Go(s Screen) { a.goScreen(s, a.autoFocusHome()) }
+
+func (a *App) goScreen(s Screen, focusHome bool) {
+	if a.SetupBlocksNavigation() {
+		return
+	}
+	a.goScreenAllowed(s, focusHome)
+}
+
+func (a *App) goScreenAllowed(s Screen, focusHome bool) {
+	if s == ScreenSettings && a.sig.ctx != nil && a.Screen != ScreenSettings && a.Screen != ScreenSetup && a.settingsNeedsWarm() {
+		if a.Settings.Mode == "" && !a.set.pinSet {
+			a.showSection("connection")
+		}
+		a.beginSettingsWarm()
+		return
+	}
+	a.cancelSettingsWarm()
+	a.enterScreenNow(s, focusHome)
+}
+
+func (a *App) enterScreenNow(s Screen, focusHome bool) {
+	a.closeSidebarDrawer()
+	if s != ScreenAlbum {
+		a.Store.CloseDetail()
+	}
+	if s != ScreenHome {
+		a.artistFly.snap()
+	}
+	a.fly.instant = true
+	a.trail = nil
+	a.Screen = s
+	if s != ScreenLibrary {
+		a.Store.CloseLibrary()
+	}
+	if s != ScreenRecognize {
+		a.stopMicRecognition()
+	}
+	if s == ScreenHome && focusHome {
+		a.requestFieldFocus()
+	} else if s == ScreenHome {
+		a.focusField = false
+	}
+	if s == ScreenSettings && a.Settings.Mode == "" && !a.set.pinSet {
+		// With nothing set up, Connection is where Settings opens; once
+		// there, the page scrolls freely.
+		a.showSection("connection")
+	}
+	a.Sync()
+}
+
+// push shows s, which Back leaves for the screen shown now. Setup is left
+// behind: Back never returns to it.
+func (a *App) push(s Screen) {
+	if a.SetupBlocksNavigation() {
+		return
+	}
+	a.closeSidebarDrawer()
+	a.cancelSettingsWarm()
+	if s != ScreenRecognize {
+		a.stopMicRecognition()
+	}
+	if a.Screen == ScreenHome && s != ScreenHome {
+		a.artistFly.snap()
+	}
+	if a.Screen != s && a.Screen != ScreenSetup {
+		a.trail = append(a.trail, a.Screen)
+	}
+	a.Screen = s
+	a.Sync()
+}
+
+// backTo is the screen Back returns to: the one the album screen was opened
+// from, else the queue, as for a download opened from a notification over
+// setup.
+func (a *App) backTo() Screen {
+	if n := len(a.trail); n > 0 {
+		return a.trail[n-1]
+	}
+	return ScreenQueue
+}
+
+// navScreen is the sidebar's screen for the one shown: the album screen
+// lights the screen it was opened from.
+func (a *App) navScreen() Screen {
+	if a.Screen == ScreenAlbum {
+		return a.backTo()
+	}
+	return a.Screen
+}
+
+// Back returns to the screen the album screen was opened from: home keeps
+// its words, results, artist and place, so the search comes back as it was
+// left, with the keyboard in its field; the queue keeps its tab and place.
+// The page goes out over it showing its download, which closes once the
+// page is gone.
+func (a *App) Back() {
+	a.cancelSettingsWarm()
+	to := a.backTo()
+	if n := len(a.trail); n > 0 {
+		a.trail = a.trail[:n-1]
+	}
+	if a.PageMotion && a.Screen == ScreenAlbum {
+		a.beginMotionCapture("Album close", max(650*time.Millisecond, time.Duration(a.tune.Out*2.2)*time.Millisecond))
+		a.fly.under, a.fly.closeDetail = to, true
+	} else {
+		a.Store.CloseDetail()
+	}
+	if to == ScreenHome {
+		if a.Screen == ScreenAlbum {
+			a.revealAlbum()
+		}
+		if a.autoFocusHome() {
+			a.requestFieldFocus()
+		} else {
+			a.focusField = false
+		}
+	}
+	a.Screen = to
+	a.Sync()
+}
+
+// FocusField shows home and puts the keyboard in its field.
+func (a *App) FocusField() { a.goScreen(ScreenHome, true) }
+
+// PanelClosed forgets the tray panel's size, so the next one fits again.
+func (a *App) PanelClosed() {
+	a.panelH = 0
+	if a.sig.ready {
+		a.sig.panelOpen = false
+	}
+}
+
+// ClearTextCache drops cached per-frame formatted strings, e.g. when the UI
+// language changes.
+func (a *App) ClearTextCache() {
+	a.texts = texts{}
+	a.textsLocale = ""
+}
+
+// syncTextsLocale clears cached per-frame formatted strings automatically when
+// the active UI locale changes.
+func (a *App) syncTextsLocale() {
+	if loc := locales.Current(); a.textsLocale != loc {
+		a.texts = texts{}
+		a.textsLocale = loc
+	}
+}

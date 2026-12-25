@@ -1,0 +1,753 @@
+// Package upgrade hosts pluggable, non-mandatory major-upgrade migration tools
+// (such as lossless Faststart M4A container migration) with serialized
+// execution, cancellation, progress reporting, and config_meta persistence.
+package upgrade
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+)
+
+const (
+	// ToolIDFaststartM4A is the stable identifier of the lossless faststart
+	// M4A container migration tool introduced alongside PR #344.
+	ToolIDFaststartM4A = "faststart-m4a-v1"
+	// ToolIDALACToFLAC is the stable identifier of the lossless ALAC-to-FLAC
+	// library migration tool introduced alongside #360.
+	ToolIDALACToFLAC = "alac-to-flac-v1"
+
+	// ScopeDB scans only files recorded as done in amdl.db.
+	ScopeDB = "db"
+	// ScopeDir scans all matching audio files under download.downloads_dir (and
+	// syncs DB metadata for any DB-tracked entries encountered).
+	ScopeDir = "dir"
+
+	// CoverModeAllJPEG converts or re-fetches all non-JPEG embedded covers as
+	// JPEG (default).
+	CoverModeAllJPEG = "all_jpeg"
+	// CoverModeOversized replaces only embedded covers exceeding FLAC's 16 MiB
+	// picture block limit with JPEG.
+	CoverModeOversized = "oversized"
+	// CoverModeNone never replaces embedded covers; tracks exceeding 16 MiB
+	// fail with an error and are skipped without modifying the source .m4a.
+	CoverModeNone = "none"
+)
+
+// Tool lifecycle states.
+const (
+	StateIdle      = "idle"
+	StateScanning  = "scanning"
+	StateRunning   = "running"
+	StateDone      = "done"
+	StateCancelled = "cancelled"
+	StateFailed    = "failed"
+)
+
+// Sentinel errors mapped by HTTP handlers.
+var (
+	ErrUnknownTool = errors.New("unknown upgrade tool")
+	ErrBusy        = errors.New("another upgrade task is already running")
+	ErrNotRunning  = errors.New("upgrade tool is not running")
+)
+
+// Options configures a scan or run of an upgrade tool.
+type Options struct {
+	confirmedPlan string
+	// Scope selects "db" (default) or "dir" for file-scanning tools.
+	Scope string `json:"scope,omitempty"`
+	// PreserveModTime keeps source file modification times when rewriting files.
+	// Nil defaults to true.
+	PreserveModTime *bool `json:"preserve_mtime,omitempty"`
+	// CompressionLevel selects FLAC encoder effort (0..8) for alac-to-flac-v1.
+	// Nil defaults to 5.
+	CompressionLevel *int `json:"flac_compression_level,omitempty"`
+	// CoverMode controls embedded cover handling during alac-to-flac-v1:
+	// "all_jpeg" (default, convert all non-JPEG covers to JPEG), "oversized"
+	// (replace only covers > 16 MiB with JPEG), or "none" (keep original
+	// covers; fail and skip tracks exceeding 16 MiB).
+	CoverMode string `json:"cover_mode,omitempty"`
+}
+
+// EffectiveScope returns Scope normalized to ScopeDB or ScopeDir.
+func (o Options) EffectiveScope() string {
+	if o.Scope == ScopeDir {
+		return ScopeDir
+	}
+	return ScopeDB
+}
+
+// EffectivePreserveModTime returns true unless PreserveModTime is explicitly false.
+func (o Options) EffectivePreserveModTime() bool {
+	if o.PreserveModTime == nil {
+		return true
+	}
+	return *o.PreserveModTime
+}
+
+// EffectiveCompressionLevel returns CompressionLevel clamped to 0..8, defaulting to 5.
+func (o Options) EffectiveCompressionLevel() int {
+	if o.CompressionLevel == nil {
+		return 5
+	}
+	return min(8, max(0, *o.CompressionLevel))
+}
+
+// EffectiveCoverMode returns CoverMode normalized to one of the valid modes,
+// defaulting to CoverModeAllJPEG.
+func (o Options) EffectiveCoverMode() string {
+	switch o.CoverMode {
+	case CoverModeAllJPEG, CoverModeOversized, CoverModeNone:
+		return o.CoverMode
+	default:
+		return CoverModeAllJPEG
+	}
+}
+
+// BoolPtr returns a pointer to b.
+func BoolPtr(b bool) *bool { return &b }
+
+// IntPtr returns a pointer to n.
+func IntPtr(n int) *int { return &n }
+
+// MaxProbePreviewFiles caps per-category preview file lists in ProbeSummary so
+// persisted config_meta JSON and API snapshots stay compact on large libraries.
+// Counters (DamagedSources, ExistingFLAC, DBPathSync) always hold exact totals.
+const MaxProbePreviewFiles = 200
+
+// ProbeDamagedFile describes one actionable ALAC .m4a file whose upstream Apple
+// Music source has recorded or detected ALAC escape-frame damage, meaning the
+// transcoded FLAC preserves the current decoded audio rather than strictly
+// bit-perfect lossless audio.
+type ProbeDamagedFile struct {
+	Path                string `json:"path"`
+	DamagedEscapeFrames int    `json:"damaged_escape_frames,omitempty"`
+	PatchedPackets      int    `json:"patched_packets,omitempty"`
+	Concealed           bool   `json:"concealed,omitempty"`
+	Untouched           bool   `json:"untouched,omitempty"`
+	SampleRate          int    `json:"sample_rate,omitempty"`
+	FrameIndices        []int  `json:"frame_indices,omitempty"`
+	SamplesPerFrame     uint32 `json:"samples_per_frame,omitempty"`
+}
+
+// ProbeSummary is the result of a read-only dry-run scan.
+type ProbeSummary struct {
+	plan              string
+	Scanned           int                `json:"scanned"`
+	Actionable        int                `json:"actionable"`
+	MetadataPadding   int                `json:"metadata_padding,omitempty"`
+	PaddingChecked    bool               `json:"padding_checked,omitempty"`
+	Compliant         int                `json:"compliant"`
+	Unsupported       int                `json:"unsupported"`
+	Missing           int                `json:"missing"`
+	EstimatedBytes    int64              `json:"estimated_bytes"`
+	OversizedCovers   int                `json:"oversized_covers,omitempty"`
+	DamagedSources    int                `json:"damaged_sources,omitempty"`
+	DamagedFiles      []ProbeDamagedFile `json:"damaged_files,omitempty"`
+	ExistingFLAC      int                `json:"existing_flac,omitempty"`
+	ExistingFLACFiles []string           `json:"existing_flac_files,omitempty"`
+	DBPathSync        int                `json:"db_path_sync,omitempty"`
+	DBPathSyncFiles   []string           `json:"db_path_sync_files,omitempty"`
+	Scope             string             `json:"scope"`
+	CompletedAt       *time.Time         `json:"completed_at,omitempty"`
+}
+
+// RunProgress captures live progress while scanning or migrating.
+type RunProgress struct {
+	Phase           string     `json:"phase"`
+	Processed       int        `json:"processed"`
+	Total           int        `json:"total"`
+	Migrated        int        `json:"migrated"`
+	Skipped         int        `json:"skipped"`
+	Failed          int        `json:"failed"`
+	BytesDone       int64      `json:"bytes_done"`
+	BytesTotal      int64      `json:"bytes_total"`
+	CurrentItem     string     `json:"current_item,omitempty"`
+	RateBytesPerSec int64      `json:"rate_bytes_per_sec,omitempty"`
+	StartedAt       *time.Time `json:"started_at,omitempty"`
+}
+
+// RunSummary captures the final outcome of a migration run.
+type RunSummary struct {
+	remaining    *ProbeSummary
+	Migrated     int        `json:"migrated"`
+	Synced       int        `json:"synced,omitempty"`
+	Skipped      int        `json:"skipped"`
+	Failed       int        `json:"failed"`
+	BytesWritten int64      `json:"bytes_written"`
+	DurationMS   int64      `json:"duration_ms"`
+	LastError    string     `json:"last_error,omitempty"`
+	Cancelled    bool       `json:"cancelled,omitempty"`
+	CompletedAt  *time.Time `json:"completed_at,omitempty"`
+}
+
+// ToolSnapshot is the read-only state returned by List and API endpoints.
+type ToolSnapshot struct {
+	SupportsTagPadding bool          `json:"supports_tag_padding,omitempty"`
+	ID                 string        `json:"id"`
+	MinVersion         string        `json:"min_version"`
+	State              string        `json:"state"`
+	Dismissed          bool          `json:"dismissed"`
+	DismissedAt        *time.Time    `json:"dismissed_at,omitempty"`
+	Options            Options       `json:"options"`
+	Probe              *ProbeSummary `json:"probe,omitempty"`
+	Progress           *RunProgress  `json:"progress,omitempty"`
+	LastRun            *RunSummary   `json:"last_run,omitempty"`
+	LastError          string        `json:"last_error,omitempty"`
+}
+
+// Tool is a pluggable post-backend migration tool.
+type Tool interface {
+	ID() string
+	MinVersion() string
+	DefaultOptions() Options
+	Probe(ctx context.Context, opts Options, onProgress func(RunProgress)) (ProbeSummary, error)
+	Run(ctx context.Context, opts Options, onProgress func(RunProgress)) (RunSummary, error)
+}
+
+// MetaStore persists per-tool upgrade state in amdl.db's config_meta table.
+type MetaStore interface {
+	GetConfigMeta(ctx context.Context, key string) (string, bool, error)
+	SetConfigMeta(ctx context.Context, key, value string) error
+}
+
+type persistedToolState struct {
+	Plan        string        `json:"plan,omitempty"`
+	Dismissed   bool          `json:"dismissed,omitempty"`
+	DismissedAt *time.Time    `json:"dismissed_at,omitempty"`
+	Options     Options       `json:"options,omitempty"`
+	Probe       *ProbeSummary `json:"probe,omitempty"`
+	LastRun     *RunSummary   `json:"last_run,omitempty"`
+}
+
+type toolEntry struct {
+	tool        Tool
+	state       string
+	dismissed   bool
+	dismissedAt *time.Time
+	options     Options
+	probe       *ProbeSummary
+	progress    *RunProgress
+	lastRun     *RunSummary
+	lastError   string
+}
+
+// Manager coordinates registered upgrade tools, ensuring at most one scan or
+// migration runs at a time while keeping status snapshots lock-free for readers.
+type Manager struct {
+	mu           sync.Mutex
+	order        []string
+	tools        map[string]*toolEntry
+	meta         MetaStore
+	logger       *slog.Logger
+	onChange     func()
+	onTransition func()
+	now          func() time.Time
+
+	activeID     string
+	activeCancel context.CancelFunc
+	wg           sync.WaitGroup
+	closed       bool
+}
+
+// NewManager constructs a Manager with the provided tools and optional MetaStore.
+func NewManager(meta MetaStore, logger *slog.Logger, tools ...Tool) *Manager {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	m := &Manager{
+		tools:  make(map[string]*toolEntry, len(tools)),
+		meta:   meta,
+		logger: logger,
+		now:    func() time.Time { return time.Now().UTC() },
+	}
+	ctx := context.Background()
+	for _, t := range tools {
+		if t == nil || t.ID() == "" {
+			continue
+		}
+		id := t.ID()
+		if _, exists := m.tools[id]; exists {
+			continue
+		}
+		entry := &toolEntry{
+			tool:    t,
+			state:   StateIdle,
+			options: t.DefaultOptions(),
+		}
+		if meta != nil {
+			if raw, ok, err := meta.GetConfigMeta(ctx, metaKey(id)); err == nil && ok && raw != "" {
+				var ps persistedToolState
+				if json.Unmarshal([]byte(raw), &ps) == nil {
+					entry.dismissed = ps.Dismissed
+					entry.dismissedAt = ps.DismissedAt
+					if ps.Options.Scope != "" || ps.Options.PreserveModTime != nil || ps.Options.CompressionLevel != nil || ps.Options.CoverMode != "" {
+						entry.options = mergeOptions(entry.options, ps.Options)
+					}
+					entry.probe = ps.Probe
+					// Older scans classified all head-moov files as compliant.
+					// Keep the user's dismissal and options, not the stale counts.
+					if id == ToolIDFaststartM4A && ps.Probe != nil {
+						if !ps.Probe.PaddingChecked || ps.Plan == "" {
+							entry.probe = nil
+						} else {
+							entry.probe.plan = ps.Plan
+						}
+					}
+					entry.lastRun = ps.LastRun
+				}
+			}
+		}
+		m.order = append(m.order, id)
+		m.tools[id] = entry
+	}
+	return m
+}
+
+// SetOnChange registers a callback fired whenever tool state or progress updates.
+func (m *Manager) SetOnChange(fn func()) {
+	m.mu.Lock()
+	m.onChange = fn
+	m.mu.Unlock()
+}
+
+// SetOnTransition registers a callback fired only on discrete lifecycle
+// transitions (scan/run start, completion, failure, cancellation, dismissal),
+// skipping high-frequency per-file progress ticks.
+func (m *Manager) SetOnTransition(fn func()) {
+	m.mu.Lock()
+	m.onTransition = fn
+	m.mu.Unlock()
+}
+
+// List returns snapshots of every registered tool in deterministic order.
+func (m *Manager) List() []ToolSnapshot {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]ToolSnapshot, 0, len(m.order))
+	for _, id := range m.order {
+		out = append(out, snapshotOf(m.tools[id]))
+	}
+	return out
+}
+
+// Get returns one tool's snapshot or ErrUnknownTool.
+func (m *Manager) Get(id string) (ToolSnapshot, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.tools[id]
+	if !ok {
+		return ToolSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownTool, id)
+	}
+	return snapshotOf(e), nil
+}
+
+// StartScan begins an asynchronous read-only probe for tool id.
+func (m *Manager) StartScan(id string, opts Options) (ToolSnapshot, error) {
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return ToolSnapshot{}, context.Canceled
+	}
+	e, ok := m.tools[id]
+	if !ok {
+		m.mu.Unlock()
+		return ToolSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownTool, id)
+	}
+	if m.activeID != "" {
+		m.mu.Unlock()
+		return ToolSnapshot{}, ErrBusy
+	}
+	merged := mergeOptions(e.options, opts)
+	e.options = merged
+	e.state = StateScanning
+	e.lastError = ""
+	started := m.now()
+	e.progress = &RunProgress{Phase: "scanning", StartedAt: &started}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.activeID = id
+	m.activeCancel = cancel
+	snap := snapshotOf(e)
+	m.wg.Add(1)
+	cb, tr := m.onChange, m.onTransition
+	m.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+	if tr != nil {
+		tr()
+	}
+
+	go func() {
+		defer m.wg.Done()
+		defer cancel()
+		summary, err := e.tool.Probe(ctx, merged, func(p RunProgress) {
+			p.Phase = "scanning"
+			p.StartedAt = &started
+			m.mu.Lock()
+			if m.activeID == id {
+				cp := p
+				e.progress = &cp
+			}
+			cb := m.onChange
+			m.mu.Unlock()
+			if cb != nil {
+				cb()
+			}
+		})
+
+		doneAt := m.now()
+		m.mu.Lock()
+		if m.activeID == id {
+			m.activeID = ""
+			m.activeCancel = nil
+		}
+		e.progress = nil
+		switch {
+		case err == nil:
+			summary.CompletedAt = &doneAt
+			cp := summary
+			e.probe = &cp
+			e.state = StateIdle
+			e.lastError = ""
+		case errors.Is(err, context.Canceled):
+			e.state = StateCancelled
+			e.lastError = ""
+		default:
+			e.state = StateFailed
+			e.lastError = err.Error()
+		}
+		ps := persistedFromEntry(e)
+		cb, tr := m.onChange, m.onTransition
+		m.mu.Unlock()
+
+		m.saveState(id, ps)
+		if cb != nil {
+			cb()
+		}
+		if tr != nil {
+			tr()
+		}
+	}()
+
+	return snap, nil
+}
+
+// StartRun begins an asynchronous migration run for tool id.
+func (m *Manager) StartRun(id string, opts Options) (ToolSnapshot, error) {
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return ToolSnapshot{}, context.Canceled
+	}
+	e, ok := m.tools[id]
+	if !ok {
+		m.mu.Unlock()
+		return ToolSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownTool, id)
+	}
+	if m.activeID != "" {
+		m.mu.Unlock()
+		return ToolSnapshot{}, ErrBusy
+	}
+	merged := mergeOptions(e.options, opts)
+	e.options = merged
+	if e.probe != nil {
+		merged.confirmedPlan = e.probe.plan
+	}
+	e.state = StateRunning
+	e.lastError = ""
+	started := m.now()
+	e.progress = &RunProgress{Phase: "running", StartedAt: &started}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.activeID = id
+	m.activeCancel = cancel
+	snap := snapshotOf(e)
+	m.wg.Add(1)
+	cb, tr := m.onChange, m.onTransition
+	m.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+	if tr != nil {
+		tr()
+	}
+
+	go func() {
+		defer m.wg.Done()
+		defer cancel()
+		summary, err := e.tool.Run(ctx, merged, func(p RunProgress) {
+			if p.Phase == "" {
+				p.Phase = "running"
+			}
+			p.StartedAt = &started
+			m.mu.Lock()
+			if m.activeID == id {
+				cp := p
+				e.progress = &cp
+			}
+			cb := m.onChange
+			m.mu.Unlock()
+			if cb != nil {
+				cb()
+			}
+		})
+
+		doneAt := m.now()
+		m.mu.Lock()
+		if m.activeID == id {
+			m.activeID = ""
+			m.activeCancel = nil
+		}
+		e.progress = nil
+		summary.CompletedAt = &doneAt
+		summary.DurationMS = doneAt.Sub(started).Milliseconds()
+		if summary.remaining != nil {
+			e.probe = summary.remaining
+			e.probe.CompletedAt = &doneAt
+			summary.remaining = nil
+		} else if e.probe != nil && (summary.Migrated > 0 || summary.Synced > 0) {
+			p := cloneProbeSummary(e.probe)
+			p.Actionable = max(0, p.Actionable-summary.Migrated)
+			p.DBPathSync = max(0, p.DBPathSync-summary.Synced)
+			p.Compliant += summary.Migrated + summary.Synced
+			if p.Actionable == 0 {
+				p.EstimatedBytes = 0
+				p.DamagedSources = 0
+				p.DamagedFiles = nil
+			}
+			if p.DBPathSync == 0 {
+				p.DBPathSyncFiles = nil
+			}
+			e.probe = p
+		}
+		switch {
+		case err == nil && !summary.Cancelled && summary.Failed == 0:
+			cp := summary
+			e.lastRun = &cp
+			e.state = StateDone
+			e.lastError = summary.LastError
+		case err == nil && !summary.Cancelled && summary.Failed > 0:
+			cp := summary
+			e.lastRun = &cp
+			e.state = StateFailed
+			e.lastError = summary.LastError
+			if e.lastError == "" {
+				e.lastError = fmt.Sprintf("%d file(s) failed to migrate", summary.Failed)
+			}
+		case errors.Is(err, context.Canceled) || summary.Cancelled:
+			summary.Cancelled = true
+			cp := summary
+			e.lastRun = &cp
+			e.state = StateCancelled
+			e.lastError = ""
+		default:
+			summary.LastError = err.Error()
+			cp := summary
+			e.lastRun = &cp
+			e.state = StateFailed
+			e.lastError = err.Error()
+		}
+		ps := persistedFromEntry(e)
+		cb, tr := m.onChange, m.onTransition
+		m.mu.Unlock()
+
+		m.saveState(id, ps)
+		if cb != nil {
+			cb()
+		}
+		if tr != nil {
+			tr()
+		}
+	}()
+
+	return snap, nil
+}
+
+// Cancel requests cancellation of tool id if it is currently scanning or running.
+func (m *Manager) Cancel(id string) (ToolSnapshot, error) {
+	m.mu.Lock()
+	e, ok := m.tools[id]
+	if !ok {
+		m.mu.Unlock()
+		return ToolSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownTool, id)
+	}
+	if m.activeID != id || m.activeCancel == nil {
+		snap := snapshotOf(e)
+		m.mu.Unlock()
+		return snap, ErrNotRunning
+	}
+	cancel := m.activeCancel
+	snap := snapshotOf(e)
+	m.mu.Unlock()
+	cancel()
+	return snap, nil
+}
+
+// Dismiss persists whether tool id's first-run upgrade guide has been dismissed.
+func (m *Manager) Dismiss(ctx context.Context, id string, dismissed bool) (ToolSnapshot, error) {
+	m.mu.Lock()
+	e, ok := m.tools[id]
+	if !ok {
+		m.mu.Unlock()
+		return ToolSnapshot{}, fmt.Errorf("%w: %s", ErrUnknownTool, id)
+	}
+	e.dismissed = dismissed
+	if dismissed {
+		now := m.now()
+		e.dismissedAt = &now
+	} else {
+		e.dismissedAt = nil
+	}
+	ps := persistedFromEntry(e)
+	snap := snapshotOf(e)
+	cb, tr := m.onChange, m.onTransition
+	m.mu.Unlock()
+
+	if m.meta != nil {
+		raw, err := json.Marshal(ps)
+		if err != nil {
+			return snap, err
+		}
+		if err := m.meta.SetConfigMeta(ctx, metaKey(id), string(raw)); err != nil {
+			return snap, err
+		}
+	}
+	if cb != nil {
+		cb()
+	}
+	if tr != nil {
+		tr()
+	}
+	return snap, nil
+}
+
+// Close cancels any in-flight scan or migration and waits for background
+// goroutines to exit cleanly.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	m.closed = true
+	cancel := m.activeCancel
+	m.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	m.wg.Wait()
+}
+
+func (m *Manager) saveState(id string, ps persistedToolState) {
+	if m.meta == nil {
+		return
+	}
+	raw, err := json.Marshal(ps)
+	if err != nil {
+		m.logger.Warn("marshal upgrade state", "tool", id, "error", err)
+		return
+	}
+	if err := m.meta.SetConfigMeta(context.Background(), metaKey(id), string(raw)); err != nil {
+		m.logger.Warn("persist upgrade state", "tool", id, "error", err)
+	}
+}
+
+func metaKey(id string) string { return "upgrade.tool." + id }
+
+func mergeOptions(base, override Options) Options {
+	out := base
+	if override.Scope != "" {
+		out.Scope = override.EffectiveScope()
+	}
+	if override.PreserveModTime != nil {
+		out.PreserveModTime = BoolPtr(*override.PreserveModTime)
+	}
+	if override.CompressionLevel != nil {
+		out.CompressionLevel = IntPtr(min(8, max(0, *override.CompressionLevel)))
+	}
+	if override.CoverMode != "" {
+		out.CoverMode = override.CoverMode
+	}
+	if out.Scope == "" {
+		out.Scope = ScopeDB
+	}
+	if out.PreserveModTime == nil {
+		out.PreserveModTime = BoolPtr(true)
+	}
+	return out
+}
+
+func persistedFromEntry(e *toolEntry) persistedToolState {
+	ps := persistedToolState{
+		Dismissed: e.dismissed,
+		Options:   e.options,
+	}
+	if e.dismissedAt != nil {
+		t := *e.dismissedAt
+		ps.DismissedAt = &t
+	}
+	if e.probe != nil {
+		ps.Probe = cloneProbeSummary(e.probe)
+		ps.Plan = e.probe.plan
+	}
+	if e.lastRun != nil {
+		r := *e.lastRun
+		ps.LastRun = &r
+	}
+	return ps
+}
+
+func cloneProbeSummary(src *ProbeSummary) *ProbeSummary {
+	if src == nil {
+		return nil
+	}
+	cp := *src
+	if src.CompletedAt != nil {
+		t := *src.CompletedAt
+		cp.CompletedAt = &t
+	}
+	if len(src.DamagedFiles) > 0 {
+		cp.DamagedFiles = make([]ProbeDamagedFile, len(src.DamagedFiles))
+		for i, df := range src.DamagedFiles {
+			cp.DamagedFiles[i] = df
+			if len(df.FrameIndices) > 0 {
+				cp.DamagedFiles[i].FrameIndices = append([]int(nil), df.FrameIndices...)
+			}
+		}
+	}
+	if len(src.ExistingFLACFiles) > 0 {
+		cp.ExistingFLACFiles = append([]string(nil), src.ExistingFLACFiles...)
+	}
+	if len(src.DBPathSyncFiles) > 0 {
+		cp.DBPathSyncFiles = append([]string(nil), src.DBPathSyncFiles...)
+	}
+	return &cp
+}
+
+func snapshotOf(e *toolEntry) ToolSnapshot {
+	snap := ToolSnapshot{
+		SupportsTagPadding: e.tool.ID() == ToolIDFaststartM4A,
+		ID:                 e.tool.ID(),
+		MinVersion:         e.tool.MinVersion(),
+		State:              e.state,
+		Dismissed:          e.dismissed,
+		Options:            e.options,
+		LastError:          e.lastError,
+	}
+	if e.dismissedAt != nil {
+		t := *e.dismissedAt
+		snap.DismissedAt = &t
+	}
+	if e.probe != nil {
+		snap.Probe = cloneProbeSummary(e.probe)
+	}
+	if e.progress != nil {
+		p := *e.progress
+		snap.Progress = &p
+	}
+	if e.lastRun != nil {
+		r := *e.lastRun
+		snap.LastRun = &r
+	}
+	return snap
+}

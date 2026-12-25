@@ -1,0 +1,129 @@
+package api
+
+import (
+	"net/http"
+	"runtime"
+	"time"
+
+	"amdl/internal/buildinfo"
+	"amdl/internal/config"
+	"amdl/internal/domain"
+)
+
+// systemInfo is the SystemInfo schema of openapi.yaml.
+type systemInfo struct {
+	Version              string          `json:"version"`
+	Commit               string          `json:"commit"`
+	BuildDate            string          `json:"build_date"`
+	GoVersion            string          `json:"go_version"`
+	OS                   string          `json:"os"`
+	Arch                 string          `json:"arch"`
+	StartedAt            time.Time       `json:"started_at"`
+	UptimeSeconds        int64           `json:"uptime_seconds"`
+	Simulate             bool            `json:"simulate"`
+	MotionArtworkEnabled bool            `json:"motion_artwork_enabled"`
+	DefaultStorefront    string          `json:"default_storefront"`
+	Jobs                 systemJobs      `json:"jobs"`
+	Pools                systemPools     `json:"pools"`
+	Storage              []storageInfo   `json:"storage"`
+	StorageRelation      storageRelation `json:"storage_relation"`
+	Startup              systemStartup   `json:"startup"`
+	// PendingRestart names the config keys saved with a value the next start
+	// applies (GET /config's pending_restart).
+	PendingRestart []string `json:"pending_restart"`
+}
+
+// systemStartup is the configuration this process read when it started, as
+// it runs: the restart keys' saved values can differ until the next start
+// (pending_restart). It carries no credential.
+type systemStartup struct {
+	ConfigPath          string `json:"config_path"`
+	Listen              string `json:"listen"`
+	DatabasePath        string `json:"database_path"`
+	LogBufferSize       int    `json:"log_buffer_size"`
+	CatalogLanguage     string `json:"catalog_language"`
+	MaxParallelRequests int    `json:"max_parallel_requests"`
+}
+
+type systemJobs struct {
+	Workers         int `json:"workers"`
+	Active          int `json:"active"`
+	QueueDepth      int `json:"queue_depth"`
+	QueueCapacity   int `json:"queue_capacity"`
+	RecoveryBacklog int `json:"recovery_backlog"`
+}
+
+type systemPools struct {
+	Downloads       int `json:"downloads"`
+	Decrypts        int `json:"decrypts"`
+	WrapperRequests int `json:"wrapper_requests"`
+}
+
+// systemInfo reports the build, the runtime capacity and the host resources
+// the pipeline depends on. It reads no secret.
+func (s *Server) systemInfo(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.buildSystemInfo())
+}
+
+func (s *Server) buildSystemInfo() systemInfo {
+	cfg := s.currentConfig()
+	build := buildinfo.Get()
+	queue := s.manager.QueueStats()
+	dl := s.inspectDirFn()("downloads_dir", cfg.Download.DownloadsDir)
+	tmp := s.inspectDirFn()("temp_dir", cfg.Download.TempDir)
+	cached := s.lookupCachedStorageProbe(makeStorageProbeKey(dl, tmp))
+	rel := evaluateStorageRelation(dl, tmp, cached, s.pathVolumeIDFn(), s.dirWritableFunc())
+	return systemInfo{
+		Version:              build.Version,
+		Commit:               build.Commit,
+		BuildDate:            build.BuildDate,
+		GoVersion:            runtime.Version(),
+		OS:                   runtime.GOOS,
+		Arch:                 runtime.GOARCH,
+		StartedAt:            buildinfo.StartedAt,
+		UptimeSeconds:        int64(s.clock().Sub(buildinfo.StartedAt) / time.Second),
+		Simulate:             cfg.Simulate.Enabled,
+		MotionArtworkEnabled: cfg.Catalog.MotionArtworkEnabled,
+		DefaultStorefront:    s.defaultStorefront(cfg),
+		Jobs: systemJobs{
+			Workers: queue.Workers, Active: queue.Active, QueueDepth: queue.QueueDepth,
+			QueueCapacity: queue.QueueCapacity, RecoveryBacklog: queue.RecoveryBacklog,
+		},
+		// The pools treat a value <= 0 as 1 (limits.NewSemaphore), as the
+		// config example documents; report the size in effect.
+		Pools: systemPools{
+			Downloads:       max(1, cfg.Download.MaxParallelDownloads),
+			Decrypts:        config.MaxParallelDecrypts,
+			WrapperRequests: config.MaxParallelWrapperRequests,
+		},
+		Storage:         []storageInfo{dl.info, tmp.info},
+		StorageRelation: rel,
+		Startup: systemStartup{
+			ConfigPath:      s.configPath(),
+			Listen:          cfg.Server.Listen,
+			DatabasePath:    domain.AbsolutePath(cfg.Database.Path),
+			LogBufferSize:   cfg.Logging.BufferSize,
+			CatalogLanguage: cfg.Catalog.Language,
+			// A limit <= 0 runs as 1 (limits.NewSemaphore); report the one in effect.
+			MaxParallelRequests: max(1, cfg.Catalog.MaxParallelRequests),
+		},
+		PendingRestart: s.pendingRestart(s.savedConfig()),
+	}
+}
+
+// configPath is the absolute path of the config file this process reads and
+// writes, or "" when it keeps the config in memory only.
+func (s *Server) configPath() string {
+	if s.cfg == nil {
+		return ""
+	}
+	return domain.AbsolutePath(s.cfg.Path())
+}
+
+// clock returns the current time; tests replace Server.now.
+func (s *Server) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}

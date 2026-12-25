@@ -1,0 +1,1180 @@
+package store
+
+import (
+	"encoding/json"
+	"math"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"amdl/internal/client"
+	"amdl/internal/domain"
+	"amdl/internal/progress"
+)
+
+// Job is one download as the app knows it. It promotes domain.Job's
+// MarshalJSON, so json.Marshal of a Job writes only the domain.Job fields.
+type Job struct {
+	domain.Job
+	// Items are the job's tracks, by index, once the app has followed it;
+	// nil for a job only the list feed has reported.
+	Items []domain.JobItem
+	// VideoFile is the saved slot selected when opening this specific run.
+	// A later download of the same video may replace the current record.
+	VideoFile *domain.VideoFileSpec
+	// RecordOnly marks a synthetic music-video detail view backed by the
+	// record itself after its run history has been cleared (kept only in byID,
+	// never in Jobs or queue counts, and never followed via SSE).
+	RecordOnly bool
+	Hooks      []domain.HookState
+	// Activity is what happened to the job, newest first, from its events.
+	Activity []Activity
+	// Stages is how far the job's tracks have come on average, and Progress
+	// their weighted sum (progress.Weights).
+	Stages   progress.Stages
+	Progress float64
+	// Remaining estimates the time left from the recent progress rate; 0
+	// when there is not enough to go on.
+	Remaining time.Duration
+
+	rate           progress.Rate
+	seq            int
+	snapshotCursor int64
+	// speed is the figure ShownSpeed shows, taken at speedAt.
+	speed   float64
+	speedAt time.Time
+	// linkOf is the Input link last parsed, into linkType, linkID and
+	// linkOK (link).
+	linkOf, linkType, linkID string
+	linkOK                   bool
+	// album is the album bar recompute made of Status and Items, when
+	// albumOK: the views ask for it of every job on every frame.
+	album        progress.Album
+	albumOK      bool
+	cachedStatus domain.JobStatus
+
+	// Pointer-free DOD hot projection of Items and O(1) incremental running
+	// aggregates. Guarded by hotValid + hotItemsPtr + len(hot)==len(Items) so
+	// bare struct literals or direct test mutations to j.Items fall back cleanly.
+	hot         []itemHot
+	itemIdx     map[string]int
+	hotAgg      hotAgg
+	finScratch  []hotFinishKey
+	hotItemsPtr *domain.JobItem
+	hotValid    bool
+	runsDirty   bool
+	indexDirty  bool
+	// termCounts holds the backend's authoritative [completed, skipped, failed,
+	// cancelled] item counters from the latest terminal job snapshot so early
+	// follower teardown can restore them if mid-run items never finished draining.
+	termCounts [4]int
+}
+
+// link is parseLink of the job's Input, parsed once: the views ask for it
+// of every job on every frame.
+func (j *Job) link() (typ, id string, ok bool) {
+	// An empty Input, never parsed, has the zero values parseLink gives it.
+	if j.linkOf != j.Input {
+		j.linkOf = j.Input
+		j.linkType, j.linkID, j.linkOK = parseLink(j.Input)
+	}
+	return j.linkType, j.linkID, j.linkOK
+}
+
+// speedHold is how long ShownSpeed keeps a running job's figure.
+const speedHold = 2 * time.Second
+
+// Activity is one line of a job's activity log.
+type Activity struct {
+	At   time.Time
+	Text string
+	Kind ActivityKind
+	// id is the event's, which orders the log and keeps an event that
+	// comes again, from a replay, from showing twice.
+	id int64
+}
+
+// ID returns the event's stable sequence number (0 for synthetic entries).
+func (a Activity) ID() int64 { return a.id }
+
+// ActivityKind colors an activity line.
+type ActivityKind int
+
+// Activity kinds.
+const (
+	ActivityInfo ActivityKind = iota
+	ActivityDone
+	ActivityWarn
+	ActivityFailed
+)
+
+// maxActivity bounds a job's activity log.
+const maxActivity = 60
+
+// Name is the job's title, an album's without the " - EP" or " - Single"
+// Apple Music ends it with (Kind says that), or its link before the input
+// resolves.
+func (j *Job) Name() string {
+	switch {
+	case j.Title == "":
+		return j.Input
+	case j.Type == "album":
+		_, name := AlbumKind(j.Title)
+		return name
+	}
+	return j.Title
+}
+
+// IsMusicVideo applies to a standalone job, never to an album or playlist
+// merely because one of its items is a video.
+func (j *Job) IsMusicVideo() bool {
+	return j != nil && (j.ResourceKind == domain.ResourceMusicVideo || j.Type == "music-video")
+}
+
+// Kind is the job's type as the app shows it: an album's EP, Single or
+// Album (AlbumKind), else the type, capitalized.
+func (j *Job) Kind() string {
+	if j.Type == "album" {
+		kind, _ := AlbumKind(j.Title)
+		return kind
+	}
+	return strings.ToUpper(j.Type[:min(1, len(j.Type))]) + j.Type[min(1, len(j.Type)):]
+}
+
+// AlbumKind is what Apple Music calls a collection by its title's suffix,
+// and the title without it, which is how the app shows an album's title
+// everywhere: the kind goes with the facts beside it.
+func AlbumKind(title string) (kind, name string) {
+	for _, k := range []string{"Single", "EP"} {
+		if n, ok := strings.CutSuffix(title, " - "+k); ok && n != "" {
+			return k, n
+		}
+	}
+	return "Album", title
+}
+
+// By is the job's artist, curator or, failing both, its type.
+func (j *Job) By() string {
+	switch {
+	case j.ArtistName != "":
+		return j.ArtistName
+	case j.CuratorName != "":
+		return j.CuratorName
+	}
+	return j.Type
+}
+
+// hasAllItems reports whether j.Items holds the job's complete track list.
+// While a job is resolving or before a post-resolve snapshot arrives, j.Items
+// may hold only the active lookahead subset; dividing by len(j.Items) then
+// inflates progress and corrupts totals.
+func (j *Job) hasAllItems() bool {
+	return len(j.Items) > 0 && len(j.Items) >= j.TotalItems
+}
+
+// Done counts the tracks that are finished, written now or found on disk.
+// When the full track list is loaded it uses Album().OnDisk so unavailable
+// tracks (which the backend folds into SkippedItems) are not counted as on
+// disk, matching the album detail caption and web console.
+func (j *Job) Done() int {
+	if j.hasAllItems() {
+		return j.Album().OnDisk
+	}
+	return j.CompletedItems + j.SkippedItems
+}
+
+// Album is the job's album bar, from the tracks the app has followed: as
+// the store last read them (recompute), or else made now.
+func (j *Job) Album() progress.Album {
+	if j.hotOK() && j.albumOK && j.cachedStatus == j.Status {
+		return j.album
+	}
+	return progress.AlbumProgress(j.Status, j.Items)
+}
+
+// overallProgress computes the job's overall progress in [0, 1] using
+// progress.Overall when the full item list is present, and otherwise honoring
+// j.TotalItems and the backend's Job.Progress so partial item lists never
+// inflate the percentage by dividing by len(j.Items).
+func (j *Job) overallProgress() float64 {
+	if j.hotOK() {
+		return j.overallProgressFromHot()
+	}
+	if j.hasAllItems() {
+		return progress.Overall(j.Status, j.Items)
+	}
+	if j.Status == domain.JobCompleted {
+		return 1
+	}
+	if j.TotalItems <= 0 {
+		return 0
+	}
+	var p float64
+	if j.Job.Progress != nil {
+		p = min(1, max(0, *j.Job.Progress))
+	} else {
+		p = min(1, float64(j.CompletedItems+j.SkippedItems)/float64(j.TotalItems))
+	}
+	if len(j.Items) > 0 {
+		sum := 0.0
+		for _, it := range j.Items {
+			sum += progress.ItemFraction(it)
+		}
+		p = max(p, min(1, sum/float64(j.TotalItems)))
+	}
+	if j.Status == domain.JobRunning {
+		return min(p, 0.99)
+	}
+	return p
+}
+
+// Overall returns the job's overall progress in [0, 1] matching Percent().
+func (j *Job) Overall() float64 {
+	if j.hasAllItems() {
+		if j.hotOK() {
+			return j.overallFromHot()
+		}
+		return progress.Overall(j.Status, j.Items)
+	}
+	if j.Progress > 0 {
+		return j.Progress
+	}
+	return j.overallProgress()
+}
+
+// Percent is the job's overall progress as its album bar states it, so every
+// number the app shows for a job agrees with the web console's; a job whose
+// full track list has not arrived yet falls back to its overall progress over
+// TotalItems.
+func (j *Job) Percent() int {
+	if j.hasAllItems() {
+		return j.Album().Percent
+	}
+	return int(math.Round(j.Overall() * 100))
+}
+
+// Bytes sums the file sizes of the tracks written so far in this run.
+func (j *Job) Bytes() int64 {
+	if j.hotOK() {
+		return j.hotAgg.completedBytes
+	}
+	var n int64
+	for _, it := range j.Items {
+		if it.Status == domain.ItemCompleted {
+			n += it.FileSize
+		}
+	}
+	return n
+}
+
+// Transferred is the bytes the run has moved so far (progress.Transferred).
+func (j *Job) Transferred() int64 {
+	if j.hotOK() {
+		return j.hotAgg.transferred
+	}
+	return progress.Transferred(j.Items)
+}
+
+// ActiveCounts returns the number of items currently downloading and decrypting.
+func (j *Job) ActiveCounts() (downloading, decrypting int) {
+	if j.hotOK() {
+		return j.hotAgg.statusCounts[hotStatusDownloading], j.hotAgg.statusCounts[hotStatusDecrypting]
+	}
+	for _, it := range j.Items {
+		switch it.Status {
+		case domain.ItemDownloading:
+			downloading++
+		case domain.ItemDecrypting:
+			decrypting++
+		}
+	}
+	return downloading, decrypting
+}
+
+// AvgSpeed is the bytes moved per second of the run, until now or until it
+// finished (progress.AvgSpeed). 0 when unknown.
+func (j *Job) AvgSpeed(now time.Time) float64 {
+	if j.StartedAt == nil {
+		return 0
+	}
+	if j.FinishedAt != nil {
+		now = *j.FinishedAt
+	}
+	elapsed := now.Sub(*j.StartedAt).Seconds()
+	if elapsed < 1 {
+		return 0
+	}
+	return float64(j.Transferred()) / elapsed
+}
+
+// ShownSpeed is AvgSpeed as the views show it: a running job's figure is
+// taken again at most every speedHold, so it does not change with every
+// frame and every track's burst, and a finished job's is its last.
+func (j *Job) ShownSpeed(now time.Time) float64 {
+	if j.speed == 0 || j.FinishedAt != nil || now.Sub(j.speedAt) >= speedHold || now.Before(j.speedAt) {
+		j.speed, j.speedAt = j.AvgSpeed(now), now
+	}
+	return j.speed
+}
+
+// Phase is what a job is doing, for its status pill.
+type Phase int
+
+// Job phases.
+const (
+	PhaseQueued Phase = iota
+	PhaseResolving
+	PhaseDownloading
+	PhaseDecrypting
+	PhaseFinishing
+	PhaseDone
+	PhaseFailed
+	PhaseCancelled
+)
+
+// Phase reads the job's status and, while it runs, what most of its active
+// tracks do.
+func (j *Job) Phase() Phase {
+	if j.hotOK() {
+		return j.phaseFromHot()
+	}
+	return j.computePhase()
+}
+
+func (j *Job) computePhase() Phase {
+	switch j.Status {
+	case domain.JobQueued:
+		return PhaseQueued
+	case domain.JobCompleted:
+		return PhaseDone
+	case domain.JobFailed:
+		return PhaseFailed
+	case domain.JobCancelled:
+		return PhaseCancelled
+	}
+	if j.TotalItems == 0 {
+		return PhaseResolving
+	}
+	var down, dec, fin int
+	for _, it := range j.Items {
+		switch it.Status {
+		case domain.ItemWaitingDownload, domain.ItemDownloading:
+			down++
+		case domain.ItemWaitingDecrypt, domain.ItemDecrypting:
+			dec++
+		case domain.ItemRemuxing, domain.ItemTagging, domain.ItemSaving:
+			fin++
+		}
+	}
+	switch {
+	case down == 0 && dec == 0 && fin > 0:
+		return PhaseFinishing
+	case dec > down:
+		return PhaseDecrypting
+	}
+	return PhaseDownloading
+}
+
+// RemainingAt returns the estimated time left evaluated at now, aging cleanly
+// when no new progress events have arrived since the last update.
+func (j *Job) RemainingAt(now time.Time) time.Duration {
+	if j.Status != domain.JobRunning {
+		return 0
+	}
+	return j.rate.RemainingAt(now)
+}
+
+// recompute refreshes the track counters and the derived progress fields.
+func (j *Job) recompute(now time.Time) {
+	j.ensureHotSynced()
+	j.finishRecompute(now)
+}
+
+// ApplySnapshot replaces the job list with l, as the feed's first message
+// does; tests use it to seed the store. Following a backend, the store is
+// Loaded once the queue's lists and counts are read too, so the queue's
+// first frame shows them.
+func (s *Store) ApplySnapshot(l client.DownloadList) {
+	s.beginNotifyBatch()
+	defer s.endNotifyBatch()
+	defer func() {
+		s.snapshotIn = true
+		if s.client != nil {
+			s.OpenQueue(TabAll)
+		}
+		s.noteLoaded()
+	}()
+	s.Counts = l.StatusCounts
+	keep := map[string]*Job{}
+	s.Jobs = s.Jobs[:0]
+	for _, dj := range l.Downloads {
+		j := s.byID[dj.ID]
+		if j == nil {
+			j = &Job{}
+		}
+		j.Job = dj
+		j.seq = s.nextSeq
+		s.nextSeq++
+		j.saveTerminalCounts(dj)
+		s.pruneStaleTerminalItems(j, dj)
+		j.recompute(s.now())
+		keep[j.ID] = j
+		s.Jobs = append(s.Jobs, j)
+	}
+	s.sortJobs()
+	for id, cancel := range s.followers {
+		if keep[id] == nil && id != s.DetailID {
+			cancel()
+			delete(s.followers, id)
+			delete(s.histories, id)
+		}
+	}
+	var promotedDetail *Job
+	if s.DetailID != "" && keep[s.DetailID] == nil {
+		if cur := s.byID[s.DetailID]; cur != nil && cur.RecordOnly {
+			if real := s.LastRun(domain.ResourceRef{Kind: cur.ResourceKind, ID: cur.ResourceID}); real != nil {
+				promotedDetail = real
+			} else {
+				keep[s.DetailID] = cur
+			}
+		}
+	}
+	s.byID = keep
+	s.batch.snapshot(keep, s.Count(TabActive))
+	s.notifyBatch.snapshot(keep, s.Count(TabActive), s.notified)
+	if promotedDetail != nil {
+		s.promoteRecordDetail(promotedDetail)
+	} else if s.DetailID != "" && keep[s.DetailID] == nil {
+		s.DetailID = ""
+	}
+	for id := range s.Selection {
+		if keep[id] == nil {
+			delete(s.Selection, id)
+		}
+	}
+	s.dirty.AllJobs = true
+	s.markDirty(DirtyJobStatus)
+	s.bumpJobs()
+	for _, j := range s.Jobs {
+		if j.Status == domain.JobRunning {
+			s.follow(j, false)
+		}
+	}
+}
+
+// ApplyMessage applies one decoded download feed SSE message (used by tests to
+// drive the real SSE feed path without mocking Sync).
+func (s *Store) ApplyMessage(m domain.DownloadFeedMessage) {
+	s.applyMessage(m)
+}
+
+func (s *Store) applyMessage(m domain.DownloadFeedMessage) {
+	dm := decodedFeedMsg{msg: m}
+	if m.Type == "resource_updated" {
+		dm.rec, dm.hasRec = decodeFeedResource(m)
+	}
+	s.applyDecodedMessage(dm)
+}
+
+func (s *Store) applyDecodedMessage(dm decodedFeedMsg) {
+	s.beginNotifyBatch()
+	defer s.endNotifyBatch()
+	m := dm.msg
+	countsChanged := false
+	if s.Counts != m.StatusCounts {
+		runningOrQueuedChanged := s.Counts.Running != m.StatusCounts.Running || s.Counts.Queued != m.StatusCounts.Queued
+		s.Counts = m.StatusCounts
+		countsChanged = true
+		// The final count can arrive on a deletion of an unseen run.
+		s.batch.resetIfIdle(s.Count(TabActive))
+		s.markDirty(DirtyJobs | DirtyJobStatus | DirtySummary | DirtyQueue)
+		if runningOrQueuedChanged && (!s.Server.Read.IsZero() || s.Server.System != nil) {
+			s.markServerDomainsDirty(DomainSystem)
+			s.markDirty(DirtyServer)
+		}
+	}
+	switch m.Type {
+	case "download_upserted":
+		if m.Job != nil {
+			s.upsert(*m.Job)
+		}
+	case "download_deleted":
+		s.remove(m.JobID)
+	case "resource_updated":
+		if dm.hasRec {
+			s.applyDecodedResource(dm.rec)
+		}
+	case "resource_deleted":
+		if m.ResourceKind != "" && m.ResourceID != "" {
+			s.forgetRecord(domain.ResourceRef{Kind: m.ResourceKind, ID: m.ResourceID})
+		}
+	case "state_invalidated":
+		if m.Invalidation != nil {
+			s.applyStateInvalidation(*m.Invalidation)
+		}
+	}
+	if countsChanged {
+		s.notifyBatch.syncPartial(s.Count(TabActive))
+	}
+}
+
+// upsert merges a job snapshot newer than what the store holds.
+func (s *Store) upsert(dj domain.Job) *Job {
+	return s.upsertWith(dj, false)
+}
+
+func isStaleNonTerminalUpdate(cur, next domain.Job) bool {
+	if !cur.Status.IsTerminal() || next.Status.IsTerminal() {
+		return false
+	}
+	if !cur.UpdatedAt.IsZero() && !next.UpdatedAt.IsZero() && !next.UpdatedAt.After(cur.UpdatedAt) {
+		return true
+	}
+	if cur.FinishedAt != nil && !next.UpdatedAt.IsZero() && !next.UpdatedAt.After(*cur.FinishedAt) {
+		return true
+	}
+	if next.Status == domain.JobRunning && cur.StartedAt != nil && next.StartedAt != nil && next.StartedAt.Equal(*cur.StartedAt) {
+		return true
+	}
+	return false
+}
+
+func upsertAffectsStructure(old, next domain.Job) bool {
+	if old.Status != domain.JobRunning || next.Status != domain.JobRunning {
+		return true
+	}
+	timePtrEq := func(a, b *time.Time) bool {
+		if a == nil || b == nil {
+			return a == b
+		}
+		return a.Equal(*b)
+	}
+	return old.QueueOrder != next.QueueOrder ||
+		!old.CreatedAt.Equal(next.CreatedAt) ||
+		!timePtrEq(old.StartedAt, next.StartedAt) ||
+		!timePtrEq(old.FinishedAt, next.FinishedAt) ||
+		old.ResourceKind != next.ResourceKind ||
+		old.ResourceID != next.ResourceID ||
+		old.Type != next.Type ||
+		old.Title != next.Title ||
+		old.ArtistName != next.ArtistName ||
+		old.CuratorName != next.CuratorName ||
+		old.ArtworkURL != next.ArtworkURL ||
+		old.MotionArtworkURL != next.MotionArtworkURL ||
+		old.Storefront != next.Storefront ||
+		old.Input != next.Input ||
+		old.Error != next.Error ||
+		old.TotalItems != next.TotalItems
+}
+
+func (s *Store) upsertWith(dj domain.Job, fromDetail bool) *Job {
+	j := s.byID[dj.ID]
+	structural := false
+	var prevUpdatedAt time.Time
+	hadPrev := false
+	if j == nil {
+		j = &Job{seq: s.nextSeq}
+		s.nextSeq++
+		s.byID[dj.ID] = j
+		s.Jobs = append(s.Jobs, j)
+		j.Job = dj
+		s.sortJobs()
+		structural = true
+	} else {
+		if isStaleNonTerminalUpdate(j.Job, dj) {
+			return j
+		}
+		old := j.Job
+		prevUpdatedAt = old.UpdatedAt
+		hadPrev = true
+		j.Job = dj
+		structural = upsertAffectsStructure(old, dj)
+	}
+	j.saveTerminalCounts(dj)
+	s.promoteRecordDetail(j)
+	if s.pruneStaleTerminalItems(j, dj) {
+		structural = true
+	}
+	j.recompute(s.now())
+	s.markJobDirty(j.ID)
+	if structural {
+		s.markDirty(DirtyJobStatus)
+		s.bumpJobs()
+	} else {
+		s.bumpJobProgress()
+	}
+	s.noteStatus(j, fromDetail)
+	if j.Status == domain.JobRunning {
+		s.follow(j, false)
+	} else {
+		s.unfollowUnlessNeeded(j.ID)
+	}
+	s.Queue.runFeedWith(s, j, false, hadPrev, prevUpdatedAt)
+	return j
+}
+
+// promoteRecordDetail hands off an open synthetic RecordOnly music-video
+// detail view to a real job for the same resource, dropping the synthetic
+// placeholder from s.byID and opening/following the real job.
+func (s *Store) promoteRecordDetail(j *Job) bool {
+	if j == nil || j.RecordOnly || j.ResourceKind != domain.ResourceMusicVideo || j.ResourceID == "" {
+		return false
+	}
+	synID := videoRecordJobID(j.ResourceID)
+	if s.DetailID != synID {
+		return false
+	}
+	delete(s.byID, synID)
+	s.OpenDetail(j.ID)
+	return true
+}
+
+func (j *Job) saveTerminalCounts(dj domain.Job) {
+	if dj.Status.IsTerminal() {
+		j.termCounts = [4]int{dj.CompletedItems, dj.SkippedItems, dj.FailedItems, dj.CancelledItems}
+	} else {
+		j.termCounts = [4]int{}
+	}
+}
+
+// pruneStaleTerminalItems drops a mid-run track snapshot when the overview feed
+// or a reconnect snapshot already reports the job as terminal while its
+// follower will not stay alive to deliver the remaining item events. Without
+// this, recompute() would overwrite the backend's authoritative CompletedItems
+// with the stale in-flight item counts, and WantTracks would skip refetching
+// because len(j.Items) > 0.
+func (s *Store) pruneStaleTerminalItems(j *Job, dj domain.Job) bool {
+	if !dj.Status.IsTerminal() || len(j.Items) == 0 {
+		return false
+	}
+	if j.ID == s.DetailID && s.followers[j.ID] != nil {
+		return false
+	}
+	j.ensureHotSynced()
+	sc := &j.hotAgg.statusCounts
+	stale := j.hotAgg.litCount() < len(j.hot) ||
+		dj.CompletedItems > sc[hotStatusCompleted] ||
+		dj.SkippedItems > sc[hotStatusSkipped]+sc[hotStatusUnavailable] ||
+		dj.FailedItems > sc[hotStatusFailed] ||
+		dj.CancelledItems > sc[hotStatusCancelled]
+	if !stale {
+		return false
+	}
+	j.Items = nil
+	j.hot = nil
+	j.itemIdx = nil
+	j.finScratch = nil
+	j.hotAgg = hotAgg{}
+	j.hotItemsPtr = nil
+	j.hotValid = false
+	j.albumOK = false
+	delete(s.tracksRead, j.ID)
+	return true
+}
+
+func (s *Store) reconcileTerminalAfterUnfollow(j *Job) {
+	if j == nil || !j.Status.IsTerminal() || len(j.Items) == 0 {
+		return
+	}
+	dj := j.Job
+	dj.CompletedItems = max(dj.CompletedItems, j.termCounts[0])
+	dj.SkippedItems = max(dj.SkippedItems, j.termCounts[1])
+	dj.FailedItems = max(dj.FailedItems, j.termCounts[2])
+	dj.CancelledItems = max(dj.CancelledItems, j.termCounts[3])
+	if s.pruneStaleTerminalItems(j, dj) {
+		j.Job = dj
+		j.recompute(s.now())
+		s.markJobDirty(j.ID)
+		s.markDirty(DirtyJobStatus)
+		s.bumpJobs()
+	}
+}
+
+func (s *Store) beginNotifyBatch() { s.notifyBatchDepth++ }
+
+func (s *Store) endNotifyBatch() {
+	if s.notifyBatchDepth > 0 {
+		s.notifyBatchDepth--
+	}
+	s.flushNotifyBatchIfIdle()
+}
+
+func (s *Store) flushNotifyBatchIfIdle() {
+	if s.notifyBatchDepth > 0 {
+		return
+	}
+	sum, ok := s.notifyBatch.takeIfIdle(s.Count(TabActive))
+	if ok && s.notifier != nil {
+		s.notifier.BatchFinished(sum)
+	}
+}
+
+// noteStatus records a job's lifecycle change for the sidebar batch and the
+// queue-completion notification batch.
+func (s *Store) noteStatus(j *Job, fromDetail bool) {
+	s.batch.observe(j)
+	s.batch.resetIfIdle(s.Count(TabActive))
+	s.notifyBatch.observe(j, s.notified, fromDetail)
+	s.flushNotifyBatchIfIdle()
+}
+
+func (s *Store) remove(id string) {
+	j := s.byID[id]
+	if j == nil {
+		s.Queue.runGone(s, id)
+		s.notifyBatch.remove(id)
+		s.flushNotifyBatchIfIdle()
+		return
+	}
+	s.Queue.runFeed(s, j, true)
+	delete(s.byID, id)
+	delete(s.batch.active, id)
+	s.batch.resetIfIdle(s.Count(TabActive))
+	s.notifyBatch.remove(id)
+	s.Search.gone[id] = true
+	delete(s.Selection, id)
+	delete(s.notified, id)
+	if cancel := s.followers[id]; cancel != nil {
+		cancel()
+		delete(s.followers, id)
+		delete(s.histories, id)
+	}
+	if s.DetailID == id {
+		s.DetailID = ""
+	}
+	for i, x := range s.Jobs {
+		if x == j {
+			s.Jobs = append(s.Jobs[:i], s.Jobs[i+1:]...)
+			break
+		}
+	}
+	s.markJobDirty(id)
+	s.markDirty(DirtyJobStatus | DirtySearch)
+	s.bumpJobs()
+	s.flushNotifyBatchIfIdle()
+}
+
+// sortJobs orders the jobs newest first; jobs created together keep the
+// order they were submitted in, as the backend lists them.
+func (s *Store) sortJobs() {
+	sort.SliceStable(s.Jobs, func(a, b int) bool {
+		ja, jb := s.Jobs[a], s.Jobs[b]
+		if !ja.CreatedAt.Equal(jb.CreatedAt) {
+			return ja.CreatedAt.After(jb.CreatedAt)
+		}
+		return ja.seq < jb.seq
+	})
+}
+
+func (s *Store) applyDetail(id string, d client.DownloadDetail) {
+	s.beginNotifyBatch()
+	defer s.endNotifyBatch()
+	j := s.byID[id]
+	if j == nil {
+		j = s.upsertWith(d.Job, true)
+	} else if !isStaleNonTerminalUpdate(j.Job, d.Job) {
+		j.Job = d.Job
+	}
+	j.Items = append(j.Items[:0], d.Items...)
+	sort.SliceStable(j.Items, func(a, b int) bool { return j.Items[a].Index < j.Items[b].Index })
+	j.Hooks = d.Hooks
+	j.snapshotCursor = d.EventCursor
+	j.rebuildHot()
+	j.finishRecompute(s.now())
+	s.noteStatus(j, true)
+	s.markJobDirty(j.ID)
+	s.markDirty(DirtyJobStatus)
+	for _, it := range j.Items {
+		s.markItemDirty(j.ID, it.ID)
+	}
+	s.bumpJobs()
+}
+
+// logActivity puts a in the job's activity log in its event's place,
+// newest first, unless the log has that event: the live stream and a
+// replay from the start, which can follow it, arrive interleaved.
+func (j *Job) logActivity(a Activity) bool {
+	i := sort.Search(len(j.Activity), func(i int) bool { return j.Activity[i].id <= a.id })
+	if i < len(j.Activity) && j.Activity[i].id == a.id {
+		return false
+	}
+	if i >= maxActivity {
+		return false
+	}
+	j.Activity = slices.Insert(j.Activity, i, a)
+	if len(j.Activity) > maxActivity {
+		j.Activity = j.Activity[:maxActivity]
+	}
+	return true
+}
+
+func decodeJobEvent(id string, e domain.Event) decodedJobEvent {
+	de := decodedJobEvent{ev: e}
+	if len(e.Payload) == 0 {
+		return de
+	}
+	if e.ItemID != "" {
+		var it domain.JobItem
+		if json.Unmarshal(e.Payload, &it) == nil && it.ID != "" {
+			de.item = &it
+		}
+		return de
+	}
+	switch e.Type {
+	case domain.EventJobQueued, domain.EventJobStarted, domain.EventJobRecovered,
+		domain.EventResolvedInput, domain.EventJobFinished, domain.EventJobFailed, domain.EventJobCancelled:
+		var dj domain.Job
+		if json.Unmarshal(e.Payload, &dj) == nil && dj.ID == id {
+			de.job = &dj
+		}
+	}
+	return de
+}
+
+// ApplyEvent applies one decoded job SSE event to job id (used by tests to
+// drive the real SSE fast path without mocking Sync).
+func (s *Store) ApplyEvent(id string, e domain.Event) {
+	s.applyEvent(id, e)
+}
+
+func (s *Store) applyEvent(id string, e domain.Event) {
+	s.applyDecodedEvent(id, decodeJobEvent(id, e))
+}
+
+func (s *Store) applyDecodedEvent(id string, de decodedJobEvent) {
+	one := [1]decodedJobEvent{de}
+	s.applyDecodedEvents(id, one[:])
+}
+
+func (s *Store) applyDecodedEvents(id string, batch []decodedJobEvent) {
+	j := s.byID[id]
+	if j == nil || len(batch) == 0 {
+		return
+	}
+	s.beginNotifyBatch()
+	defer s.endNotifyBatch()
+	var now time.Time
+	itemsMutated := false
+	metaChanged := false
+	prevPhase := j.Phase()
+	for _, de := range batch {
+		e := de.ev
+		if text, kind, ok := describe(j, e); ok {
+			if j.logActivity(Activity{At: e.CreatedAt, Text: text, Kind: kind, id: e.ID}) {
+				s.markDirty(DirtyActivity)
+			}
+		}
+		if e.ID <= j.snapshotCursor || len(e.Payload) == 0 {
+			continue // history older than the snapshot the store holds
+		}
+		if e.ItemID != "" {
+			if de.item == nil {
+				continue
+			}
+			added, meta := j.applyItemHot(*de.item)
+			if j.Status == domain.JobRunning {
+				if now.IsZero() {
+					now = s.now()
+				}
+				j.rate.AddWork(now, j.workFromHot())
+			}
+			s.markItemDirty(id, de.item.ID)
+			itemsMutated = true
+			if added || meta {
+				metaChanged = true
+			}
+			continue
+		}
+		if de.job != nil {
+			if now.IsZero() {
+				now = s.now()
+			}
+			j.Job = *de.job
+			j.recompute(now)
+			prevPhase = j.Phase()
+			s.markJobDirty(id)
+			s.markDirty(DirtyJobStatus)
+			s.bumpJobs()
+			s.noteStatus(j, false)
+			itemsMutated = false
+			metaChanged = false
+		}
+	}
+	if itemsMutated {
+		if now.IsZero() {
+			now = s.now()
+		}
+		j.finishRecomputeBatch(now)
+		// Non-terminal track stage changes wake per-job/per-item watchers;
+		// only escalate to global DirtyJobStatus on terminal/meta changes or
+		// when the aggregate job phase pill actually changes.
+		if metaChanged || j.Phase() != prevPhase {
+			s.markDirty(DirtyJobStatus)
+		}
+		if j.Status == domain.JobRunning {
+			s.bumpJobProgress()
+		} else {
+			s.bumpJobs()
+		}
+	}
+}
+
+func itemStatusIsTerminal(st domain.ItemStatus) bool {
+	return hotOutcomeRank[encodeHotStatus(st)] >= 0
+}
+
+func itemMetaChanged(prev, next domain.JobItem) bool {
+	if prev.Status != next.Status && (itemStatusIsTerminal(prev.Status) || itemStatusIsTerminal(next.Status)) {
+		return true
+	}
+	if prev.Codec != next.Codec ||
+		prev.QualityLabel != next.QualityLabel ||
+		prev.BitDepth != next.BitDepth ||
+		prev.SampleRate != next.SampleRate ||
+		prev.Bitrate != next.Bitrate ||
+		prev.OutputPath != next.OutputPath ||
+		prev.Title != next.Title ||
+		prev.Error != next.Error ||
+		prev.Attempt != next.Attempt {
+		return true
+	}
+	if prev.ALACDamage.HasDamage() != next.ALACDamage.HasDamage() ||
+		prev.ALACDamage.HasEscapeDamage() != next.ALACDamage.HasEscapeDamage() {
+		return true
+	}
+	if prev.CodecFallback.HasFallback() != next.CodecFallback.HasFallback() ||
+		prev.CodecFallback.IsLossyDowngrade() != next.CodecFallback.IsLossyDowngrade() ||
+		(prev.CodecFallback != nil && next.CodecFallback != nil && prev.CodecFallback.ActualCodec != next.CodecFallback.ActualCodec) {
+		return true
+	}
+	if (prev.WaitNotice == nil) != (next.WaitNotice == nil) {
+		return true
+	}
+	if prev.WaitNotice != nil && next.WaitNotice != nil && prev.WaitNotice.Code != next.WaitNotice.Code {
+		return true
+	}
+	return false
+}
+
+// Tab is a filter of the queue.
+type Tab int
+
+// Queue tabs, in the order the queue shows them; the zero value, All, is
+// the one it opens on.
+const (
+	TabAll Tab = iota
+	TabActive
+	TabDone
+	TabFailed
+)
+
+// Matches reports whether j belongs on tab t.
+func (t Tab) Matches(j *Job) bool {
+	switch t {
+	case TabActive:
+		return j.Status == domain.JobQueued || j.Status == domain.JobRunning
+	case TabDone:
+		return j.Status == domain.JobCompleted
+	case TabFailed:
+		return j.Status == domain.JobFailed || j.Status == domain.JobCancelled
+	}
+	return true
+}
+
+// Count is the backend's count of the jobs on tab t.
+func (s *Store) Count(t Tab) int {
+	c := s.Counts
+	switch t {
+	case TabActive:
+		return c.Queued + c.Running
+	case TabDone:
+		return c.Completed
+	case TabFailed:
+		return c.Failed + c.Cancelled
+	}
+	return c.Total
+}
+
+// Filter returns the jobs on tab t whose title, artist or link contains
+// query (any case), newest first.
+func (s *Store) Filter(t Tab, query string) []*Job {
+	var out []*Job
+	for _, j := range s.Jobs {
+		if t.Matches(j) && matchQuery(j, query) {
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
+// Now returns the job the "downloading now" card shows: the running job
+// that started last, or nil.
+func (s *Store) Now() *Job {
+	if s.nowValid && s.nowVer == s.jobsVer {
+		return s.nowCache
+	}
+	var now *Job
+	for _, j := range s.Jobs {
+		if j.Status != domain.JobRunning {
+			continue
+		}
+		if now == nil || startedAt(j).After(startedAt(now)) {
+			now = j
+		}
+	}
+	s.nowVer, s.nowValid, s.nowCache = s.jobsVer, true, now
+	return now
+}
+
+func startedAt(j *Job) time.Time {
+	if j.StartedAt != nil {
+		return *j.StartedAt
+	}
+	return j.CreatedAt
+}
+
+// Summary is what the tray and the menu bar panel show.
+type Summary struct {
+	Running, Queued int
+	// TracksDone and TracksTotal count the tracks of the running jobs.
+	TracksDone, TracksTotal int
+	// Progress is the weighted progress of the running jobs' tracks.
+	Progress float64
+	// FailedToday and CompletedToday count the records (and station runs)
+	// whose latest run since local midnight failed or completed, and
+	// TracksToday the tracks those completed runs wrote: a record
+	// downloaded again counts once.
+	FailedToday                 int
+	CompletedToday, TracksToday int
+	// Now is the job the "downloading now" card shows, or nil.
+	Now *Job
+}
+
+// Summary sums up the jobs the store knows. It uses a two-level cache:
+// the cold structural base (queued/today counts and running job pointers)
+// rebuilds only on jobsVer or midnight changes, while running track progress
+// ticks (progressVer) recompute in O(Running) with zero allocations.
+func (s *Store) Summary() Summary {
+	now := s.now()
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	if s.summaryValid && s.summaryVer == s.jobsVer && s.summaryProgressVer == s.progressVer && s.summaryMidnight.Equal(midnight) {
+		return s.summaryCache
+	}
+	if !s.summaryBaseValid || s.summaryBaseVer != s.jobsVer || !s.summaryBaseMidnight.Equal(midnight) {
+		s.rebuildSummaryBase(midnight)
+	}
+	sum := s.summaryBase
+	weighted := 0.0
+	for _, j := range s.summaryRunning {
+		sum.TracksDone += j.Done()
+		sum.TracksTotal += j.TotalItems
+		weighted += j.Progress * float64(max(j.TotalItems, 1))
+	}
+	if sum.TracksTotal > 0 {
+		sum.Progress = weighted / float64(sum.TracksTotal)
+	}
+	sum.Now = s.Now()
+	s.summaryVer = s.jobsVer
+	s.summaryProgressVer = s.progressVer
+	s.summaryMidnight = midnight
+	s.summaryValid = true
+	s.summaryCache = sum
+	return sum
+}
+
+func (s *Store) rebuildSummaryBase(midnight time.Time) {
+	var base Summary
+	clear(s.summaryRunning)
+	s.summaryRunning = s.summaryRunning[:0]
+	var today []*Job
+	var todayIdx map[targetKey]int
+	for _, j := range s.Jobs {
+		switch j.Status {
+		case domain.JobRunning:
+			base.Running++
+			s.summaryRunning = append(s.summaryRunning, j)
+		case domain.JobQueued:
+			base.Queued++
+		case domain.JobFailed, domain.JobCompleted:
+			if j.FinishedAt == nil || j.FinishedAt.Before(midnight) {
+				continue
+			}
+			at := -1
+			if len(today) >= 8 {
+				if todayIdx == nil {
+					todayIdx = make(map[targetKey]int, len(today)+8)
+					for i, k := range today {
+						todayIdx[k.targetKey()] = i
+					}
+				}
+				if i, ok := todayIdx[j.targetKey()]; ok {
+					at = i
+				}
+			} else {
+				for i, k := range today {
+					if sameTarget(j, k) {
+						at = i
+						break
+					}
+				}
+			}
+			switch {
+			case at < 0:
+				if todayIdx != nil {
+					todayIdx[j.targetKey()] = len(today)
+				}
+				today = append(today, j)
+			case j.FinishedAt.After(*today[at].FinishedAt):
+				today[at] = j
+			}
+		}
+	}
+	for _, j := range today {
+		if j.Status == domain.JobFailed {
+			base.FailedToday++
+		} else {
+			base.CompletedToday++
+			base.TracksToday += j.CompletedItems
+		}
+	}
+	s.summaryBaseVer = s.jobsVer
+	s.summaryBaseMidnight = midnight
+	s.summaryBaseValid = true
+	s.summaryBase = base
+}
+
+// Select makes id the only selected job; with extend it toggles id instead.
+func (s *Store) Select(id string, extend bool) {
+	if !extend {
+		clear(s.Selection)
+		s.Selection[id] = true
+		s.markDirty(DirtyJobs | DirtyJobStatus)
+		return
+	}
+	if s.Selection[id] {
+		delete(s.Selection, id)
+	} else {
+		s.Selection[id] = true
+	}
+	s.markDirty(DirtyJobs | DirtyJobStatus)
+}
+
+// ClearSelection selects nothing.
+func (s *Store) ClearSelection() {
+	if len(s.Selection) > 0 {
+		clear(s.Selection)
+		s.markDirty(DirtyJobs | DirtyJobStatus)
+	}
+}
+
+// Selected returns the selected jobs, newest first.
+func (s *Store) Selected() []*Job {
+	var out []*Job
+	for _, j := range s.Jobs {
+		if s.Selection[j.ID] {
+			out = append(out, j)
+		}
+	}
+	return out
+}

@@ -1,0 +1,241 @@
+# Download job hooks: run a webhook call or a local command when a download
+# job is queued (job_queued) or reaches a terminal state
+# (completed/failed/cancelled).
+#
+# Storage boundary:
+#   - The hooks master switch and all `type: webhook` entries are stored in
+#     SQLite (amdl.db) and managed live through the API/UI (PUT /api/v1/hooks,
+#     PUT/DELETE /api/v1/hooks/{name}).
+#   - `type: exec` entries run local commands and NEVER enter SQLite or the
+#     HTTP API. Keep them in this optional read-only file (hooks.yaml, selected
+#     by --hooks or AMDL_HOOKS_CONFIG); edits to exec entries take effect after
+#     a restart. Missing hooks.yaml is not an error.
+#   - On upgrade from earlier versions, any webhook entries and the `enabled`
+#     switch in an existing hooks.yaml are imported into amdl.db once. If
+#     hooks.yaml contains only webhooks it is archived to hooks.yaml.migrated;
+#     if it contains exec entries it stays on disk for exec entries only.
+
+# bool: master switch for all hooks. true/false. When false, no hook entry
+# runs regardless of its own `enabled` value. Default false.
+enabled: false
+
+# list: hook definitions. Evaluated independently for every job queued and
+# terminal job event; every entry whose `enabled`, `events`, and `job_types`
+# all match runs. Webhook and exec entries run in separate concurrency pools
+# (at most 2 webhooks and 2 exec commands at once, each with a bounded waiting
+# queue), so long-running local commands never starve lightweight webhooks.
+# Each attempt defaults to 30 seconds and may be overridden per entry via
+# `timeout_seconds` (1..120 for webhooks, 1..3600 for exec). Add a list item
+# to create a new hook, delete one to remove it, or flip `enabled` to pause it
+# without losing its configuration. A download submission cannot choose among
+# the entries: every enabled matching entry runs for every job.
+#
+# To enable a hook, uncomment one of the example list items below (remove the
+# leading "# " from each of its lines) and edit the values. With every item
+# commented out, `entries` is empty and no hooks run.
+entries:
+  # --- webhook example: trigger a media server library refresh ---
+  # - # string, required, unique: hook name. Shown in hook_started/hook_succeeded/
+  #   # hook_failed events and in logs.
+  #   name: "media-server-refresh"
+  #   # bool: per-hook on/off switch. Omit or true = enabled, false = disabled.
+  #   # Default true.
+  #   enabled: true
+  #   # enum: webhook, exec.
+  #   #   webhook: sends an HTTP request to `url`.
+  #   #   exec: runs a local command via `command`.
+  #   type: "webhook"
+  #   # list enum, required, at least one: job_queued, job_finished,
+  #   # job_failed, job_cancelled, account_auth_failed, library_sync_failed,
+  #   # disk_check_issues.
+  #   #   job_queued: job was just created and queued. Fires before any track
+  #   #     is resolved, so the payload has no `items` and total_items
+  #   #     is 0; the job status is "queued". Cannot be combined with any
+  #   #     terminal event in the same entry (that would run the entry twice
+  #   #     for one job and collapse in the hook status summary) — put creation
+  #   #     and terminal hooks in separate entries, which may share a url/command.
+  #   #   job_finished: job completed with zero failed items.
+  #   #   job_failed: job completed with at least one failed item, or aborted
+  #   #     with an error; job.will_retry is true while every failed track
+  #   #     waits for an automatic retry (notification presets skip those).
+  #   #   job_cancelled: job was cancelled via the API.
+  #   # A job that was running when the backend stopped fires none of these
+  #   # then: it resumes on the next start and fires its terminal event when it
+  #   # finishes.
+  #   events: ["job_finished"]
+  #   # list enum: song, album, playlist, artist, station. Empty list or
+  #   # omitted = all job types match. A job is one run of an album or
+  #   # playlist record, or a station; song also matches an album whose
+  #   # tracks were added one by one, artist the runs an artist link started.
+  #   job_types: ["album"]
+  #   # bool: when true, a job_finished run with zero completed items (every
+  #   # track skipped) does not trigger this hook. Library presets default true;
+  #   # hand-written entries default false.
+  #   skip_empty: true
+  #   # integer: library refresh presets only (0..120). Coalesces burst
+  #   # job_finished events into a single refresh after this many quiet seconds.
+  #   debounce_seconds: 15
+  #   # integer: per-attempt timeout in seconds. 0 or omitted defaults to 30.
+  #   # Webhook max is 120; exec max is 3600.
+  #   timeout_seconds: 30
+  #   # string, required for type webhook: target URL of the request.
+  #   # Must be an absolute http:// or https:// URL with a host; anything else
+  #   # fails backend startup with an error naming this entry.
+  #   url: "http://media-server.local/Library/Refresh"
+  #   # enum, type webhook only: GET, POST, PUT. Omitted = POST. A GET sends no
+  #   # body.
+  #   method: "POST"
+  #   # map of string to string: extra HTTP headers sent with the request. A
+  #   # Content-Type here replaces the default application/json.
+  #   headers:
+  #     X-Api-Key: "replace-with-your-api-key"
+  #   # string, type webhook only: the preset the hooks API built this
+  #   # request from (GET /api/v1/hooks/presets lists them: ntfy, bark,
+  #   # telegram, discord, slack, gotify, plex, jellyfin, emby, navidrome,
+  #   # custom), for clients to show.
+  #   # The request itself is in url, method, headers and body (preset: navidrome
+  #   # also checks the Subsonic JSON response body, f=json); an unknown preset
+  #   # fails backend startup with an error naming this entry. Omitted = none.
+  #   preset: ""
+  #   # string, type webhook only: the request body, a Go text/template
+  #   # rendered over the JSON payload (see below) as its JSON reads, e.g.
+  #   # {{.job.title}}, {{.job.completed_items}}, {{.event}}; the json function
+  #   # writes a value as a JSON literal: {"text": {{json .job.title}}}.
+  #   # Omitted = the JSON payload itself; an endpoint that ignores the body,
+  #   # such as a library refresh, just ignores it. A template that does not
+  #   # parse fails backend startup with an error naming this entry.
+  #   body: ""
+  #   # string, type webhook only: optional HMAC-SHA256 signing secret sent as
+  #   # X-AMDL-Signature-256: sha256=<hex> over exact body bytes (disallowed on GET).
+  #   secret: ""
+  #   # integer: maximum total attempts including the first. Values <= 0 behave
+  #   # as 1 (single attempt, no retry); max is 10. Retries wait 1 second between
+  #   # attempts. When the backend shuts down, retries stop at once and an attempt
+  #   # still running after a short drain is cancelled and recorded as hook_failed.
+  #   max_attempts: 2
+  #
+  # --- exec example: run a local script for post-processing ---
+  # - name: "post-process"
+  #   type: "exec"
+  #   # Optional. Omit protocol to ignore stdout. With jsonl_v1, flush UTF-8
+  #   # JSON lines to stdout (64 KiB per line, 256 KiB total), logs to stderr.
+  #   # {"type":"progress","current":1,"total":4,"message":"Checking"}
+  #   # {"type":"result","summary":"1 repaired","notices":[{"level":"info","message":"Done"}],"file_updates":[{"item_id":"item_1","alac_damage":"clear"}]}
+  #   # One optional final result, applied only on exit 0. Up to 64 notices
+  #   # (info/warn, optional item_id) and 512 updates to completed items in
+  #   # this job. Optional absolute path, lyrics_status and reprobe (default
+  #   # true). File specs always come from disk. Clearing damage requires a
+  #   # verified ALAC file or a valid FLAC probe.
+  #   protocol: "jsonl_v1"
+  #   events: ["job_finished", "job_failed"]
+  #   skip_empty: true
+  #   timeout_seconds: 300
+  #   # string, required for type exec: command executed via `sh -c` on Unix or
+  #   # `cmd.exe /d /s /c` on Windows. The JSON payload (see below) is written to
+  #   # the command's stdin. On timeout/shutdown, Unix sends SIGTERM to the
+  #   # process group first with a brief grace window before SIGKILL, and Windows
+  #   # terminates the entire process tree via a Job Object. See
+  #   # docs/hook-recipes.md for MusicBrainz RELEASETYPE, beets, and rclone
+  #   # recipes. The command inherits the backend's environment (PATH, HOME, TZ,
+  #   # ...) WITHOUT any AMDL_* variable (case-insensitive on Windows): those are
+  #   # the backend's own settings, and one left over from an older install may
+  #   # hold a secret, so pass what a script needs explicitly. These variables are
+  #   # set instead:
+  #   #   AMDL_EVENT           - job_queued | job_finished | job_failed | job_cancelled
+  #   #   AMDL_JOB_ID          - job ID
+  #   #   AMDL_JOB_TYPE        - song | album | playlist | artist | station
+  #   #   AMDL_JOB_STATUS      - queued | completed | failed | cancelled
+  #   #   AMDL_JOB_INPUT       - original Apple Music URL
+  #   #   AMDL_STOREFRONT      - storefront code, e.g. "us", "cn"
+  #   #   AMDL_TOTAL_ITEMS     - total track count
+  #   #   AMDL_COMPLETED_ITEMS - tracks this job wrote
+  #   #   AMDL_SKIPPED_ITEMS   - tracks already at their path, or not offered
+  #   #                          in the asked quality
+  #   #   AMDL_FAILED_ITEMS    - failed tracks
+  #   #   AMDL_CANCELLED_ITEMS - tracks cancelled before they finished
+  #   #   AMDL_OUTPUT_PATHS    - newline-separated absolute paths of every
+  #   #                          item with an output file
+  #   #   AMDL_OUTPUT_DIRS     - newline-separated unique, sorted absolute
+  #   #                          directories of completed items
+  #   #   AMDL_JOB_TRIGGER     - manual | library_sync | artist | retry | reset | import_1x
+  #   #   AMDL_JOB_WILL_RETRY  - true when a failed job's tracks all wait for
+  #   #                          an automatic retry
+  #   #   AMDL_RESOURCE_KIND   - album | playlist (empty for a station)
+  #   #   AMDL_RESOURCE_ID     - the record's catalog id (empty for a station)
+  #   #   AMDL_ALBUM_UPC       - album UPC barcode when known (empty otherwise)
+  #   # A failing command records the last 4 KiB of its stderr in its
+  #   # hook_failed event.
+  #   command: "/opt/amdl/hooks/on-complete.sh"
+  #   # string: working directory for the command. Empty (default) uses the
+  #   # backend process's working directory.
+  #   workdir: ""
+
+# JSON payload sent as the webhook request body (unless `body` replaces it)
+# and written to an exec hook's stdin. The job counters are the API's job
+# counters; "title" and "artist_name" are present once the link has resolved
+# (never for job_queued), "error" only when the job has an error, "started_at"
+# and "finished_at" (RFC 3339) only once set, and "items"/"output_dirs" are
+# absent for job_queued. Every "output_path" and "output_dirs" entry is
+# absolute. Authoritative album/track metadata (upc, isrc, disc_number,
+# track_number) is populated from SQLite when available and omitted otherwise.
+#
+# {
+#   "event": "job_finished",
+#   "timestamp": "2026-07-04T10:30:00Z",
+#   "job": {
+#     "id": "job_abc123",
+#     "input": "https://music.apple.com/us/album/...",
+#     "type": "album",
+#     "storefront": "us",
+#     "title": "Album Name",
+#     "artist_name": "Artist Name",
+#     "status": "completed",
+#     "total_items": 12,
+#     "completed_items": 11,
+#     "skipped_items": 1,
+#     "failed_items": 0,
+#     "cancelled_items": 0,
+#     "started_at": "2026-07-04T10:28:41Z",
+#     "finished_at": "2026-07-04T10:30:00Z"
+#   },
+#   "resource": {
+#     "kind": "album",
+#     "id": "1463409338",
+#     "name": "Album Name",
+#     "artist_name": "Artist Name",
+#     "artist_id": "12345",
+#     "release_date": "2026-04-12",
+#     "genre": "Electronic",
+#     "upc": "00602557123456",
+#     "artwork_url": "https://is1-ssl.mzstatic.com/...",
+#     "state": "complete",
+#     "tracks_done": 12,
+#     "tracks_wanted": 12
+#   },
+#   "output_dirs": [
+#     "/app/data/downloads/library/Artist Name/Album Name"
+#   ],
+#   "items": [
+#     {
+#       "id": "item_1",
+#       "adam_id": "1463409340",
+#       "isrc": "USRC17607839",
+#       "disc_number": 1,
+#       "track_number": 1,
+#       "duration_ms": 215000,
+#       "title": "Song 1",
+#       "artist": "Artist Name",
+#       "album": "Album Name",
+#       "status": "completed",
+#       "codec": "alac",
+#       "bit_depth": 24,
+#       "sample_rate": 96000,
+#       "file_size": 45123456,
+#       "lyrics_status": "fetched",
+#       "slot": "main",
+#       "output_path": "/app/data/downloads/library/Artist Name/Album Name/01. Song 1.m4a",
+#       "alac_damage": { ... }, // omitted on clean tracks and non-ALAC codecs
+#       "codec_fallback": { ... } // omitted when preferred codec succeeded
+#     }
+#   ]
+# }

@@ -1,0 +1,338 @@
+package jobs
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"amdl/internal/config"
+	"amdl/internal/db"
+	"amdl/internal/db/dbtest"
+	"amdl/internal/domain"
+	"amdl/internal/events"
+	"amdl/internal/hooks"
+)
+
+type legacyRecoveryProcessor struct {
+	jobs chan domain.Job
+}
+
+func (p *legacyRecoveryProcessor) ValidateRequest(context.Context, string) (ValidationResult, error) {
+	return ValidationResult{Type: "station", Storefront: "us", ID: "ra.1"}, nil
+}
+
+func (p *legacyRecoveryProcessor) ProcessJob(_ context.Context, job domain.Job, _ Reporter) error {
+	p.jobs <- job
+	return errors.New("keep retryable")
+}
+
+func TestRecoverUnfinishedRequeuesQueuedAndRunningJobs(t *testing.T) {
+	t.Parallel()
+	store := dbtest.Open(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	queued := domain.Job{ID: "job-queued", Input: "https://music.apple.com/cn/song/queued/1", Type: "song", Storefront: "cn", CanonicalKey: "song:cn:1", Status: domain.JobQueued, CreatedAt: now, UpdatedAt: now}
+	startedAt := now.Add(time.Second)
+	running := domain.Job{ID: "job-running", Input: "https://music.apple.com/cn/song/running/2", Type: "song", Storefront: "cn", CanonicalKey: "song:cn:2", Status: domain.JobRunning, StartedAt: &startedAt, CreatedAt: now.Add(time.Second), UpdatedAt: now.Add(time.Second)}
+	completed := domain.Job{ID: "job-completed", Input: "https://music.apple.com/cn/song/completed/3", Type: "song", Storefront: "cn", CanonicalKey: "song:cn:3", Status: domain.JobCompleted, CreatedAt: now.Add(2 * time.Second), UpdatedAt: now.Add(2 * time.Second)}
+	for _, job := range []domain.Job{queued, running, completed} {
+		if err := store.CreateJob(ctx, job); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	manager := NewManager(store, events.NewHub(), recoveryProcessor{}, 1, slog.Default())
+	recovered, err := manager.RecoverUnfinished(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if recovered != 2 {
+		t.Fatalf("recovered = %d, want 2", recovered)
+	}
+	gotRunning, err := store.GetJob(ctx, running.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotRunning.Status != domain.JobQueued {
+		t.Fatalf("running job status = %s, want %s", gotRunning.Status, domain.JobQueued)
+	}
+	if gotRunning.StartedAt == nil || !gotRunning.StartedAt.Equal(startedAt) || gotRunning.FinishedAt != nil {
+		t.Fatalf("recovered job timing = started %v finished %v, want started_at kept at %v", gotRunning.StartedAt, gotRunning.FinishedAt, startedAt)
+	}
+	gotCompleted, err := store.GetJob(ctx, completed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotCompleted.Status != domain.JobCompleted {
+		t.Fatalf("completed job status = %s, want %s", gotCompleted.Status, domain.JobCompleted)
+	}
+	if stats := manager.QueueStats(); stats.RecoveryBacklog != 2 || stats.QueueDepth != 0 {
+		t.Fatalf("QueueStats() = %+v, want two recovered jobs and an empty admission queue", stats)
+	}
+	// The interrupted job was ahead of every queued one when it started, so
+	// it resumes first.
+	order, err := store.QueuedJobIDs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(order) != 2 || order[0] != running.ID || order[1] != queued.ID {
+		t.Fatalf("run order after recovery = %v, want [%s %s]", order, running.ID, queued.ID)
+	}
+	events, err := store.ListEventsAfterLimit(ctx, running.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 || events[0].Type != "job_recovered" {
+		t.Fatalf("running job recovery events = %+v, want one job_recovered", events)
+	}
+}
+
+// A run left queued or running whose stored overrides do not decode cannot
+// run: recovery fails it, with its overrides column kept, and requeues the
+// others, so the backend still starts.
+func TestRecoveryFailsARunWhoseOverridesDoNotDecode(t *testing.T) {
+	t.Parallel()
+	store, path := dbtest.OpenPath(t, db.Options{})
+	ctx := context.Background()
+	now := time.Now().UTC()
+	good := domain.Job{ID: "job-good", Input: "https://music.apple.com/cn/song/good/1", Type: "song", Storefront: "cn", CanonicalKey: "song:cn:1", Status: domain.JobQueued, CreatedAt: now, UpdatedAt: now}
+	bad := domain.Job{ID: "job-bad", Input: "https://music.apple.com/cn/song/bad/2", Type: "song", Storefront: "cn", CanonicalKey: "song:cn:2", Status: domain.JobRunning, StartedAt: &now, CreatedAt: now, UpdatedAt: now}
+	for _, job := range []domain.Job{good, bad} {
+		if err := store.CreateJob(ctx, job); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.CreateItem(ctx, domain.JobItem{ID: "item-bad", JobID: bad.ID, AdamID: "2", Kind: "song", Index: 1, Status: domain.ItemDownloading, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.Exec(`UPDATE runs SET overrides='{broken' WHERE id=?`, bad.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	manager := NewManager(store, events.NewHub(), recoveryProcessor{}, 1, slog.Default())
+	if recovered, err := manager.RecoverUnfinished(ctx); err != nil || recovered != 1 {
+		t.Fatalf("RecoverUnfinished = %d, %v; want the readable run requeued", recovered, err)
+	}
+	if order, err := store.QueuedJobIDs(ctx); err != nil || len(order) != 1 || order[0] != good.ID {
+		t.Fatalf("queued after recovery = %v, %v; want only %s", order, err, good.ID)
+	}
+	listed, _, err := store.ListJobs(ctx, db.JobListFilter{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, j := range listed {
+		if j.ID == bad.ID && (j.Status != domain.JobFailed || j.Error == "" || j.FinishedAt == nil || j.CancelledItems != 1) {
+			t.Fatalf("unreadable run after recovery = %+v, want failed with a reason and its item ended", j)
+		}
+	}
+	var stored string
+	if err := raw.QueryRow(`SELECT overrides FROM runs WHERE id=?`, bad.ID).Scan(&stored); err != nil || stored != "{broken" {
+		t.Fatalf("overrides column = %q, %v; want it kept as stored", stored, err)
+	}
+	evs, err := store.ListEventsAfterLimit(ctx, bad.ID, 0, 0)
+	if err != nil || len(evs) != 1 || evs[0].Type != domain.EventJobFailed {
+		t.Fatalf("events of the unreadable run = %+v, %v; want one job_failed", evs, err)
+	}
+	if _, err := manager.RecoverUnfinished(ctx); err != nil {
+		t.Fatalf("a second recovery = %v", err)
+	}
+}
+
+// A row stored before the overrides shrank keeps keys that are no longer
+// fields (the token, a hook selection, a downloads directory) and a
+// four-segment canonical key. No migration rewrites it: after a restart it
+// recovers, decodes with those keys ignored and runs with the kept ones.
+func TestRecoverUnfinishedRunsLegacyOverridesRow(t *testing.T) {
+	t.Parallel()
+	store, path := dbtest.OpenPath(t, db.Options{})
+	now := time.Now().UTC()
+	job := domain.Job{
+		ID: "station-recover", Input: "station|us|ra.1", Type: "station", Storefront: "us", CanonicalKey: "station:us:ra.1:0123456789ab",
+		Status: domain.JobQueued, CreatedAt: now, UpdatedAt: now,
+	}
+	if err := store.CreateJob(context.Background(), job); err != nil {
+		_ = store.Close()
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"media_user_token":"old-token","hooks":["notify"],"downloads_dir":"/elsewhere","force_overwrite":true,"codec_alternative":true}`
+	if _, err := raw.Exec(`UPDATE runs SET overrides=? WHERE id=?`, legacy, job.ID); err != nil {
+		_ = raw.Close()
+		t.Fatal(err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err = db.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	processor := &legacyRecoveryProcessor{jobs: make(chan domain.Job, 1)}
+	manager := NewManager(store, events.NewHub(), processor, 1, slog.Default())
+	if recovered, err := manager.RecoverUnfinished(context.Background()); err != nil || recovered != 1 {
+		t.Fatalf("RecoverUnfinished() = (%d, %v), want (1, nil)", recovered, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	manager.Start(ctx)
+	select {
+	case recovered := <-processor.jobs:
+		if recovered.Overrides == nil || *recovered.Overrides != (config.DownloadOverrides{CodecAlternative: recovered.Overrides.CodecAlternative}) ||
+			recovered.Overrides.CodecAlternative == nil || !*recovered.Overrides.CodecAlternative {
+			t.Fatalf("recovered overrides = %+v, want only codec_alternative", recovered.Overrides)
+		}
+		if typ, sf, id, ok := ParseCanonicalKey(recovered.CanonicalKey); !ok || typ != "station" || sf != "us" || id != "ra.1" {
+			t.Fatalf("legacy key %q parsed as %s/%s/%s (%v)", recovered.CanonicalKey, typ, sf, id, ok)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("recovered job did not run")
+	}
+	shutdownCtx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stop()
+	if err := manager.Shutdown(shutdownCtx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+}
+
+type recoveryBacklogProcessor struct {
+	started chan struct{}
+	release chan struct{}
+	calls   atomic.Int32
+}
+
+func (p *recoveryBacklogProcessor) ValidateRequest(context.Context, string) (ValidationResult, error) {
+	return ValidationResult{Type: "station", Storefront: "cn"}, nil
+}
+
+func (p *recoveryBacklogProcessor) ProcessJob(ctx context.Context, _ domain.Job, _ Reporter) error {
+	p.started <- struct{}{}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-p.release:
+	}
+	p.calls.Add(1)
+	return nil
+}
+
+func TestRecoverUnfinishedHandlesMoreThanQueueCapacityWithoutLoss(t *testing.T) {
+	t.Parallel()
+	store := dbtest.Open(t)
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	const backlog = 24
+	for i := 0; i < backlog; i++ {
+		id := strconv.Itoa(i)
+		job := domain.Job{
+			ID: "recover-" + id, Input: "song-" + id, Type: "song", Storefront: "cn",
+			CanonicalKey: "song:cn:" + id, Status: domain.JobQueued, CreatedAt: now.Add(time.Duration(i) * time.Microsecond), UpdatedAt: now,
+		}
+		if err := store.CreateJob(ctx, job); err != nil {
+			t.Fatalf("create recoverable job %d: %v", i, err)
+		}
+	}
+
+	processor := &recoveryBacklogProcessor{
+		started: make(chan struct{}, backlog), release: make(chan struct{}),
+	}
+	hub := events.NewHub()
+	feed, unsubscribe := hub.SubscribeAll()
+	defer unsubscribe()
+	manager := NewManager(store, hub, processor, 8, slog.Default())
+	manager.capacity = 8
+	recovered, err := manager.RecoverUnfinished(ctx)
+	if err != nil {
+		t.Fatalf("RecoverUnfinished: %v", err)
+	}
+	if recovered != backlog {
+		t.Fatalf("recovered = %d, want %d", recovered, backlog)
+	}
+	if stats := manager.QueueStats(); stats.RecoveryBacklog != backlog || stats.QueueDepth != 0 {
+		t.Fatalf("QueueStats() = %+v, want %d recovered jobs outside the admission queue", stats, backlog)
+	}
+
+	manager.Start(context.Background())
+	for i := 0; i < 8; i++ {
+		select {
+		case <-processor.started:
+		case <-time.After(2 * time.Second):
+			t.Fatal("workers did not begin draining recovered backlog")
+		}
+	}
+	close(processor.release)
+	// The race detector on a slow runner takes a minute or more for the 300
+	// jobs; the wait fails only when no job finishes for a while.
+	waitQueueDrained(t, store, feed)
+	shutdownCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := manager.Shutdown(shutdownCtx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+	if got := processor.calls.Load(); got != backlog {
+		t.Fatalf("processor calls = %d, want %d", got, backlog)
+	}
+}
+
+// TestRecoverUnfinishedDoesNotDispatchJobQueuedHook guards the documented
+// design decision that recovery re-enqueues jobs without re-firing the
+// job_queued creation hook: those jobs were created before the restart, so
+// dispatching job_queued again would double-notify external systems.
+func TestRecoverUnfinishedDoesNotDispatchJobQueuedHook(t *testing.T) {
+	t.Parallel()
+	var calls int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	store := dbtest.Open(t)
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	queued := domain.Job{ID: "job-recover", Input: "https://music.apple.com/cn/song/q/1", Type: "song", Storefront: "cn", CanonicalKey: "song:cn:1", Status: domain.JobQueued, CreatedAt: now, UpdatedAt: now}
+	if err := store.CreateJob(ctx, queued); err != nil {
+		t.Fatal(err)
+	}
+
+	hooksCfg := hooks.Config{Enabled: true, Entries: []hooks.Entry{
+		{Name: "on-queued", Type: "webhook", Events: []string{"job_queued"}, URL: server.URL},
+	}}
+	manager := NewManager(store, events.NewHub(), recoveryProcessor{}, 1, slog.Default())
+	dispatcher := hooks.NewDispatcher(hooksCfg, manager.Event, slog.Default())
+	manager.SetHooks(dispatcher)
+
+	// Do NOT start workers: recovery itself must not fire the creation hook.
+	if _, err := manager.RecoverUnfinished(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Dispatch launches its webhook goroutine synchronously, so any erroneous
+	// dispatch during recovery is already counted in the WaitGroup that
+	// Shutdown drains — no arbitrary sleep needed.
+	dispatcher.Shutdown(context.Background())
+	if got := atomic.LoadInt32(&calls); got != 0 {
+		t.Fatalf("job_queued hook calls after recovery = %d, want 0", got)
+	}
+}

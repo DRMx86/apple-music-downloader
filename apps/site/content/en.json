@@ -1,0 +1,357 @@
+{
+  "meta": {
+    "title": "AMDL — Apple Music downloader",
+    "description": "Build a local music library in ALAC or FLAC, complete with artwork, tags and synced lyrics. Try AMDL in your browser or download it for macOS, Windows and Linux.",
+    "ogAlt": "AMDL with a vinyl record slipping out of Tycho’s Dive sleeve"
+  },
+  "ui": {
+    "skip": "Skip to content",
+    "nav": "Main navigation",
+    "sections": "Menu",
+    "theme": "Color theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "github": "GitHub repository",
+    "otherLang": "中文",
+    "otherLangLabel": "切换到中文",
+    "copy": "Copy code",
+    "copied": "Copied",
+    "home": "AMDL home",
+    "copyError": "Could not copy. Select the command to copy it manually."
+  },
+  "nav": {
+    "tour": "Product tour",
+    "formats": "Features",
+    "install": "Downloads",
+    "docs": "Docs"
+  },
+  "hero": {
+    "title": "Apple Music,\nsaved locally",
+    "lead": "Lossless ALAC or FLAC, with artwork, tags and synced lyrics.",
+    "demo": "Try live demo",
+    "download": "Download AMDL",
+    "note": "Downloads require an active Apple Music subscription."
+  },
+  "tour": {
+    "title": "Explore AMDL",
+    "try": "Try AMDL in your browser",
+    "shots": [
+      {
+        "tab": "Search",
+        "caption": "Search by artist, paste a link or look up an ISRC.",
+        "alt": "Tycho albums and songs in AMDL search results"
+      },
+      {
+        "tab": "Albums",
+        "caption": "48 ALAC tracks in 6.34 s · 649.5 MB · Two accounts on a 2 Gbps connection",
+        "alt": "A completed 48-track soundtrack with artwork and per-track status"
+      },
+      {
+        "tab": "Queue",
+        "caption": "Keep listening in the sidebar while your albums download.",
+        "alt": "The download queue with a mini-player in the sidebar"
+      },
+      {
+        "tab": "Lyrics",
+        "caption": "Follow each word as it’s sung, with translations and romanization where available.",
+        "alt": "Word-synced lyrics for YOASOBI’s アイドル"
+      },
+      {
+        "tab": "Spatial audio",
+        "caption": "See where each Dolby Atmos sound moves in 3D.",
+        "alt": "Live positions of 15 audio objects in Burning by Hitsujibungaku"
+      },
+      {
+        "tab": "Videos",
+        "caption": "Save music videos with captions, HDR and Dolby Vision where available.",
+        "alt": "YOASOBI’s 祝福 in the widescreen video player"
+      }
+    ]
+  },
+  "formats": {
+    "title": "Features",
+    "skip": "Skip to downloads",
+    "quality": "Lossless audio up to",
+    "selection": "4 albums · 48 tracks",
+    "home": "Home NAS",
+    "tracks": "8 tracks",
+    "sound": {
+      "tab": "Audio",
+      "title": "Hear every detail",
+      "rows": [
+        [
+          "Lossless",
+          "Keep the original ALAC or convert to FLAC."
+        ],
+        [
+          "Fallback",
+          "Set the order for Dolby Atmos, lossless and AAC."
+        ],
+        [
+          "Integrity",
+          "Check audio as it arrives and verify the final file."
+        ],
+        [
+          "Loudness",
+          "Write ReplayGain tags per track or per album."
+        ]
+      ],
+      "guide": "Explore audio processing",
+      "short": "Audio"
+    },
+    "catalog": {
+      "tab": "Downloads",
+      "title": "Get the whole album",
+      "rows": [
+        [
+          "Search",
+          "Find an artist, paste a link or look up an ISRC."
+        ],
+        [
+          "Selection",
+          "Add tracks, albums, playlists, stations or artists."
+        ],
+        [
+          "Accounts",
+          "Match accounts by region and sign in with 2FA."
+        ],
+        [
+          "Queue",
+          "Run jobs in parallel, reorder, resume or retry."
+        ]
+      ],
+      "guide": "Follow a download",
+      "short": "Save"
+    },
+    "player": {
+      "tab": "Playback",
+      "title": "Step inside the mix",
+      "rows": [
+        [
+          "Playback",
+          "Stream as you download or play your local copy."
+        ],
+        [
+          "Spatial audio",
+          "Orbit the room and follow each sound in 3D."
+        ],
+        [
+          "Videos",
+          "Watch in HDR or Dolby Vision with optional subtitles."
+        ],
+        [
+          "Appearance",
+          "Pick a theme, wallpaper or colors from the cover."
+        ]
+      ],
+      "guide": "Try the player online",
+      "short": "Play"
+    },
+    "extras": {
+      "tab": "Lyrics & art",
+      "title": "Follow every word",
+      "rows": [
+        [
+          "Timing",
+          "See synced lyrics, translations and romanization."
+        ],
+        [
+          "Export",
+          "Embed lyrics or save separate LRC and TTML files."
+        ],
+        [
+          "Artwork",
+          "Embed a small cover and save art up to 5000 px."
+        ],
+        [
+          "Motion",
+          "Keep square and portrait cover loops as MP4 files."
+        ]
+      ],
+      "guide": "Explore lyrics and artwork",
+      "short": "Lyrics"
+    },
+    "files": {
+      "tab": "Library",
+      "title": "A place for every track",
+      "rows": [
+        [
+          "Folders",
+          "Group by artist, album and disc, with separate playlists."
+        ],
+        [
+          "Duplicates",
+          "Keep one main copy plus any extra audio formats."
+        ],
+        [
+          "Rules",
+          "Preview file names and tags on tracks in your library."
+        ],
+        [
+          "Upkeep",
+          "Scan for missing files, fill gaps or migrate a library."
+        ]
+      ],
+      "guide": "Build a processing rule",
+      "short": "Files"
+    },
+    "sync": {
+      "tab": "Sync",
+      "title": "Add a song on the go",
+      "rows": [
+        [
+          "Library",
+          "Sync Apple Music songs and playlists per account."
+        ],
+        [
+          "At home",
+          "Turn on auto-download to save the entire album."
+        ],
+        [
+          "Servers",
+          "Refresh Plex, Jellyfin, Emby or Navidrome on completion."
+        ],
+        [
+          "Hooks",
+          "Notify Telegram, Bark or Slack, or run a script."
+        ]
+      ],
+      "guide": "Set up automation",
+      "short": "Sync"
+    },
+    "connect": {
+      "tab": "Connect",
+      "title": "Plug in your tools",
+      "rows": [
+        [
+          "Browser",
+          "Run locally in a tab or use the remote web console."
+        ],
+        [
+          "Terminal",
+          "Use the interactive UI or pipe CLI output as JSON."
+        ],
+        [
+          "HTTP API",
+          "Submit jobs and track live progress over SSE."
+        ],
+        [
+          "MCP",
+          "Let an agent find music, check quality and queue jobs."
+        ]
+      ],
+      "guide": "Explore commands and MCP",
+      "short": "Tools"
+    }
+  },
+  "install": {
+    "title": "Get AMDL",
+    "tabsLabel": "Installation method",
+    "tabs": {
+      "desktop": "Desktop",
+      "cli": "CLI & service",
+      "docker": "Docker / NAS",
+      "web": "Web app"
+    },
+    "installer": "Installer",
+    "portable": "Portable",
+    "desktop": "Open AMDL, sign in with your Apple ID and choose a folder for your music.",
+    "notes": "macOS builds are notarized. Windows installers are unsigned.",
+    "releases": "All releases",
+    "guide": "Install guide",
+    "cli": [
+      "Install the CLI",
+      "Start the service",
+      "Sign in with your Apple ID",
+      "Check your setup"
+    ],
+    "docker": [
+      "Get the Compose file",
+      "Start the container"
+    ],
+    "console": "Open [the local console](http://localhost:18080/console/) and sign in under Settings › Account.",
+    "web": "AMDL runs in your browser. Save to a folder in Chromium or download ZIP files in other browsers.",
+    "host": "Host your own web app"
+  },
+  "apps": {
+    "title": "More ways to use AMDL",
+    "console": "Web console",
+    "terminal": "CLI and terminal UI",
+    "hooks": "Automation hooks",
+    "agents": {
+      "tools": "All 84 MCP capabilities",
+      "groups": {
+        "catalog": "Catalog and quality",
+        "jobs": "Download jobs",
+        "library": "Download records",
+        "apple": "Apple Music library",
+        "system": "Server and accounts"
+      },
+      "config": "Example for a server named nas",
+      "doc": "MCP guide"
+    }
+  },
+  "benchmarks": {
+    "title": "Under the hood",
+    "more": "Test conditions and results",
+    "items": {
+      "mux": {
+        "title": "Mux and verify",
+        "meta": "12 s of 24-bit / 48 kHz ALAC · Ryzen 9 9900X",
+        "bars": {
+          "old": "Historical FFmpeg + disk re-read",
+          "new": "Pure-Go + inline verify"
+        }
+      },
+      "native": {
+        "title": "Cold start",
+        "meta": "Median startup time · Peak memory for four albums",
+        "bars": {
+          "bootOld": "Historical v1 container cold start (9900X)",
+          "bootNew": "Pure-Go single binary cold start (9900X)",
+          "rssOld": "4-album 3.94 GiB peak RSS (QEMU / v2.1)",
+          "rssNew": "4-album 3.94 GiB peak RSS (Pure-Go)"
+        }
+      },
+      "cdn": {
+        "title": "Hi-Res transfer",
+        "meta": "Single stream vs. four parallel range requests",
+        "bars": {
+          "trackOld": "164 MiB track (single stream)",
+          "trackNew": "164 MiB track (4× Range + hedge)",
+          "albumOld": "311 MiB 3-track album (single stream)",
+          "albumNew": "311 MiB 3-track album (4× Range + hedge)"
+        }
+      },
+      "sqlite": {
+        "title": "Library lookup",
+        "meta": "133,000 rows · SQLite schema v9 vs. v10",
+        "bars": {
+          "keyOld": "canonical_key lookup (Schema v9)",
+          "keyNew": "canonical_key lookup (Schema v10)",
+          "jobsOld": "ListJobs top 50 (Schema v9)",
+          "jobsNew": "ListJobs top 50 (Schema v10)"
+        }
+      }
+    }
+  },
+  "footer": {
+    "docs": {
+      "title": "Documentation",
+      "install": "Install guide",
+      "deployment": "Deployment guide",
+      "upgrade": "Upgrading to 2.0"
+    },
+    "project": {
+      "title": "Project",
+      "github": "GitHub",
+      "releases": "Releases",
+      "license": "AGPL-3.0 license",
+      "docs": "All docs"
+    },
+    "legal": "Released under the AGPL-3.0 license. AMDL is not affiliated with or endorsed by Apple."
+  }
+}

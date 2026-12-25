@@ -1,0 +1,47 @@
+# A backend that cannot start makes amdl serve exit 1 with serve_failed and
+# the cause. An error the backend already logged is not printed again.
+
+# A config that does not load.
+exits 1 amdl serve --config bad/config.yaml --no-console
+stderr '"code":"serve_failed"'
+stderr 'load config'
+
+# A webhook whose url is no URL: the error names the hook entry, and fails fast
+# before starting the HTTP server.
+exits 1 amdl serve --config good/config.yaml --hooks badhook.yaml --no-console
+stderr '"code":"serve_failed"'
+stderr 'hooks.entries\[\\"refresh\\"\]'
+
+# An address another process listens on.
+holdport BUSY
+exits 1 amdl serve --config busy/config.yaml --no-console --init server.listen=$BUSY --init simulate.enabled=true
+stderr 'listen on'
+
+# A broken hooks file fails fast before creating data directories or writing
+# bootstrap files.
+exits 1 amdl serve --config new/config.yaml --hooks broken.yaml --no-console --init server.listen=:18080 --init catalog.language=en-US
+stderr hooks
+! exists new/config.yaml
+! exists new/data
+
+-- bad/config.yaml --
+nope: 1
+-- good/config.yaml --
+server:
+  listen: "127.0.0.1:0"
+database:
+  path: "data/db/amdl.db"
+download:
+  downloads_dir: "data/downloads"
+  temp_dir: "data/tmp"
+simulate:
+  enabled: true
+-- badhook.yaml --
+enabled: true
+entries:
+  - name: refresh
+    type: webhook
+    events: [job_finished]
+    url: media-server.local/refresh
+-- broken.yaml --
+entries: [

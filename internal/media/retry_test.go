@@ -1,0 +1,331 @@
+package media
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"amdl/internal/applemusic"
+	"amdl/internal/config"
+	"amdl/internal/domain"
+	amcore "github.com/SyngUp/amcore-hiro-go"
+	"github.com/SyngUp/amcore-hiro-go/ampapi"
+	"github.com/SyngUp/amcore-hiro-go/schedule"
+)
+
+func TestRetryValueRetriesThenSucceeds(t *testing.T) {
+	t.Parallel()
+	wantErr := errors.New("temporary")
+	var failures []retryFailure
+	got, attempts, err := retryValue(context.Background(), 3, func(int) time.Duration { return 0 }, func(attempt int) (string, error) {
+		if attempt < 3 {
+			return "", wantErr
+		}
+		return "ok", nil
+	}, func(failure retryFailure) {
+		failures = append(failures, failure)
+	})
+	if err != nil || got != "ok" || attempts != 3 {
+		t.Fatalf("got value=%q attempts=%d err=%v", got, attempts, err)
+	}
+	if len(failures) != 2 || !failures[0].WillRetry {
+		t.Fatalf("unexpected failures: %+v", failures)
+	}
+}
+
+func TestRetryValueReportsExhaustion(t *testing.T) {
+	t.Parallel()
+	wantErr := errors.New("permanent")
+	var last retryFailure
+	_, attempts, err := retryValue(context.Background(), 3, func(int) time.Duration { return 0 }, func(int) (struct{}, error) {
+		return struct{}{}, wantErr
+	}, func(failure retryFailure) {
+		last = failure
+	})
+	if !errors.Is(err, wantErr) || attempts != 3 {
+		t.Fatalf("attempts=%d err=%v", attempts, err)
+	}
+	if last.WillRetry || last.Attempt != 3 || last.MaxAttempts != 3 {
+		t.Fatalf("unexpected exhaustion state: %+v", last)
+	}
+}
+
+func TestRetryValueStopsOnNonRetryableError(t *testing.T) {
+	t.Parallel()
+	wantErr := codecNotFoundError{Codec: "alac"}
+	var calls int
+	var last retryFailure
+	_, attempts, err := retryValue(context.Background(), 2, func(int) time.Duration { return 0 }, func(int) (struct{}, error) {
+		calls++
+		return struct{}{}, wantErr
+	}, func(failure retryFailure) {
+		last = failure
+	})
+	if !errors.As(err, &wantErr) || attempts != 1 || calls != 1 {
+		t.Fatalf("attempts=%d calls=%d err=%v", attempts, calls, err)
+	}
+	if last.WillRetry || last.Attempt != 1 || last.MaxAttempts != 1 {
+		t.Fatalf("unexpected non-retryable state: %+v", last)
+	}
+}
+
+type retryHintError struct{ delay time.Duration }
+
+func (e retryHintError) Error() string             { return "retry later" }
+func (e retryHintError) RetryDelay() time.Duration { return e.delay }
+
+func TestRetryValueHonorsLongerDelayHint(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		want := 25 * time.Millisecond
+		started := time.Now()
+		_, attempts, err := retryValue(context.Background(), 2, func(int) time.Duration { return 0 }, func(attempt int) (struct{}, error) {
+			if attempt == 1 {
+				return struct{}{}, retryHintError{delay: want}
+			}
+			return struct{}{}, nil
+		}, nil)
+		if err != nil || attempts != 2 {
+			t.Fatalf("attempts=%d err=%v", attempts, err)
+		}
+		if elapsed := time.Since(started); elapsed < want {
+			t.Fatalf("retry elapsed %s, want at least %s", elapsed, want)
+		}
+	})
+}
+
+func TestRetryBackoffAddsBoundedJitter(t *testing.T) {
+	t.Parallel()
+	for attempt, base := range []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 8 * time.Second} {
+		got := retryBackoff(attempt + 1)
+		if got < base || got > base+base/2 {
+			t.Fatalf("attempt %d backoff=%s, want [%s,%s]", attempt+1, got, base, base+base/2)
+		}
+	}
+}
+
+type retryProbeBackend struct {
+	mediaBackend
+	firstErr error
+	calls    []string
+}
+
+func (b *retryProbeBackend) fetch(ctx context.Context, req fetchRequest, _ transferProgress) (encryptedMedia, error) {
+	label := req.codec
+	if limit, ok := schedule.MaxRetriesFromContext(ctx); ok {
+		label += fmt.Sprintf("/cap=%d", limit)
+	}
+	b.calls = append(b.calls, label)
+	if req.codec == "aac" {
+		return encryptedMedia{}, b.firstErr
+	}
+	return encryptedMedia{}, context.DeadlineExceeded
+}
+
+func TestTrackFetchRetryBudget(t *testing.T) {
+	t.Parallel()
+	fullFallback := []string{"aac", "he", "he", "he/cap=1"}
+	fastFallback := []string{"aac", "aac", "aac/cap=1", "he/cap=1"}
+	for _, tc := range []struct {
+		name     string
+		firstErr error
+		want     []string
+	}{
+		{"missing codec", codecNotFoundError{Codec: "aac"}, fullFallback},
+		{"missing song", &ampapi.RequestError{StatusCode: 404}, fullFallback},
+		{"service unavailable", &ampapi.RequestError{StatusCode: 503}, fastFallback},
+		{"timeout", context.DeadlineExceeded, fastFallback},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				cfg := simulateConfig(t)
+				cfg.Download.MaxAttempts = 3
+				cfg.Download.EmbedCover = false
+				d := newTestDownloader(&Downloader{cfg: cfg, logger: discardLogger()})
+				run := newOutputRun(d, newStoreReporter(), false)
+				run.song = applemusic.Song{ID: "s1", Name: "Song"}
+				backend := &retryProbeBackend{mediaBackend: run.media, firstErr: tc.firstErr}
+				run.media = backend
+				err := run.runCodecs(t.Context(), []string{"aac", "he"}, run.stageSetter(t.Context()))
+				if !errors.Is(err, context.DeadlineExceeded) || !slices.Equal(backend.calls, tc.want) {
+					t.Fatalf("fetches = %v, err = %v, want %v and timeout", backend.calls, err, tc.want)
+				}
+			})
+		})
+	}
+}
+
+func TestRegionalUnavailableStopsCodecFallbackAndMarksRightsRestricted(t *testing.T) {
+	t.Parallel()
+	cfg := simulateConfig(t)
+	cfg.Download.MaxAttempts = 3
+	cfg.Download.EmbedCover = false
+	d := newTestDownloader(&Downloader{cfg: cfg, logger: discardLogger()})
+	rep := newStoreReporter()
+	run := newOutputRun(d, rep, false)
+	run.song = applemusic.Song{ID: "1802004514", Name: "I beg you[Live]", DurationInMillis: 240000}
+	backend := &retryProbeBackend{mediaBackend: run.media, firstErr: amcore.ErrRegionalUnavailable}
+	run.media = backend
+
+	err := run.finish(t.Context(), run.runCodecs(t.Context(), []string{"aac", "he"}, run.stageSetter(t.Context())))
+	var unavail slotUnavailableError
+	if !errors.As(err, &unavail) || !unavail.rightsRestricted {
+		t.Fatalf("err = %v, want rights-restricted slotUnavailableError", err)
+	}
+	if !slices.Equal(backend.calls, []string{"aac"}) {
+		t.Fatalf("fetches = %v, want single attempt [aac] without codec fallback", backend.calls)
+	}
+	if run.item.Status != domain.ItemUnavailable {
+		t.Fatalf("item status = %q, want %q", run.item.Status, domain.ItemUnavailable)
+	}
+	if run.item.StatusMessage != domain.RightsUnavailableMessage {
+		t.Fatalf("item status_message = %q, want %q", run.item.StatusMessage, domain.RightsUnavailableMessage)
+	}
+	if run.item.Error != "" {
+		t.Fatalf("item error = %q, want empty", run.item.Error)
+	}
+	var gotUnavailable bool
+	for _, ev := range rep.events {
+		if ev.Type == domain.EventCodecFailed || ev.Type == domain.EventOperationExhausted || ev.Type == domain.EventItemFailed {
+			t.Fatalf("unexpected failure event emitted for rights-restricted track: %+v", ev)
+		}
+		if ev.Type == domain.EventItemUnavailable {
+			gotUnavailable = true
+			if ev.Phase != domain.EventPhaseRightsUnavailable {
+				t.Fatalf("event phase = %q, want %q", ev.Phase, domain.EventPhaseRightsUnavailable)
+			}
+		}
+	}
+	if !gotUnavailable {
+		t.Fatal("expected EventItemUnavailable event")
+	}
+}
+
+func TestCatalogStreamingPlaceholderSkipsPlaybackAndMarksRightsRestricted(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.Download.DownloadsDir = t.TempDir()
+	cfg.Download.TempDir = t.TempDir()
+	cfg.Download.EmbedCover = false
+	cfg.Download.SaveAlbumCover = false
+	cfg.Download.SaveArtistCover = false
+	d := newTestDownloader(&Downloader{cfg: cfg, logger: discardLogger()})
+	rep := newStoreReporter()
+	run := newOutputRun(d, rep, false)
+	run.initial = applemusic.Song{
+		ID:                        "1802004863",
+		Name:                      "春はゆく[Live]",
+		ArtistName:                "Aimer",
+		AlbumID:                   "1802004324",
+		AlbumName:                 "Fate/stay night [Heaven's Feel] Concert",
+		DurationInMillis:          0,
+		EnhancedHLS:               "",
+		ExtendedAssetURLsResolved: true,
+	}
+	run.target.collectionType = applemusic.TypeAlbum
+	run.metadata = newTrackMetadataResolver(d, "jp")
+	backend := &retryProbeBackend{mediaBackend: run.media, firstErr: errors.New("playback should not be called")}
+	run.media = backend
+
+	err := run.run(t.Context())
+	var unavail slotUnavailableError
+	if !errors.As(err, &unavail) || !unavail.rightsRestricted {
+		t.Fatalf("run() err = %v, want rights-restricted slotUnavailableError", err)
+	}
+	if len(backend.calls) != 0 {
+		t.Fatalf("expected zero playback fetch calls for confirmed placeholder, got %v", backend.calls)
+	}
+	if run.item.Status != domain.ItemUnavailable || run.item.StatusMessage != domain.RightsUnavailableMessage {
+		t.Fatalf("item = (%q, %q), want (%q, %q)", run.item.Status, run.item.StatusMessage, domain.ItemUnavailable, domain.RightsUnavailableMessage)
+	}
+}
+
+func TestTrackFetchSplitsSelectAndDownloadRetryCapsOnFinalAttempt(t *testing.T) {
+	t.Parallel()
+	var selectCaps []int
+	w := fakeDownloaderWrapper{
+		m3u8Hook: func(ctx context.Context, _ string) (string, error) {
+			if limit, ok := schedule.MaxRetriesFromContext(ctx); ok {
+				selectCaps = append(selectCaps, limit)
+			} else {
+				selectCaps = append(selectCaps, -1)
+			}
+			return "", errors.New("manifest failed")
+		},
+	}
+	cfg := config.Default()
+	cfg.Download.MaxAttempts = 1
+	cfg.Download.EmbedCover = false
+	d := newTestDownloader(&Downloader{cfg: cfg, wrapper: w, logger: discardLogger()})
+	run := newOutputRun(d, newStoreReporter(), false)
+	run.song = applemusic.Song{ID: "s-cap", Name: "Song", EnhancedHLS: "https://hls.test/master.m3u8"}
+	if err := run.runCodecs(t.Context(), []string{"alac"}, run.stageSetter(t.Context())); err == nil {
+		t.Fatal("expected manifest failure error")
+	}
+	if !slices.Equal(selectCaps, []int{0}) {
+		t.Fatalf("control-plane select retry caps = %v, want [0] on final attempt", selectCaps)
+	}
+
+	// Verify Store/FPS key prefetch keeps cap=0 while CDN media transfer gets cap=1.
+	keyCapCh := make(chan int, 1)
+	var fetchCap int
+	base := newOutputRun(d, newStoreReporter(), false).media
+	probe := &finalAttemptKeyAndTransferProbe{
+		mediaBackend: base,
+		onPrefetchKeys: func(ctx context.Context) {
+			if limit, ok := schedule.MaxRetriesFromContext(ctx); ok {
+				keyCapCh <- limit
+			} else {
+				keyCapCh <- -1
+			}
+		},
+		onFetch: func(ctx context.Context) {
+			if limit, ok := schedule.MaxRetriesFromContext(ctx); ok {
+				fetchCap = limit
+			} else {
+				fetchCap = -1
+			}
+		},
+	}
+	var keys keyPrefetch
+	defer keys.end()
+	_, dlCtx := withFinalAttemptCaps(t.Context())
+	_, _ = d.downloadSelectedEnhancedMediaWithBackend(
+		dlCtx,
+		probe,
+		selectedDownloadMedia{
+			songID: "s-cap",
+			info:   selectedMediaInfo{MediaURI: "https://cdn.test/seg.mp4", Keys: []string{"skd://itunes.apple.com/P1/s1/e1"}},
+		},
+		"alac",
+		"owner-1",
+		t.TempDir()+"/out.m4a",
+		&keys,
+		run.stageSetter(t.Context()),
+	)
+	gotKeyCap := <-keyCapCh
+	if gotKeyCap != 0 || fetchCap != 1 {
+		t.Fatalf("final attempt caps: keyPrefetch=%d transfer=%d, want 0 and 1", gotKeyCap, fetchCap)
+	}
+}
+
+type finalAttemptKeyAndTransferProbe struct {
+	mediaBackend
+	onPrefetchKeys func(context.Context)
+	onFetch        func(context.Context)
+}
+
+func (p *finalAttemptKeyAndTransferProbe) prefetchKeys(ctx context.Context, _ string, _ []string) (bool, error) {
+	p.onPrefetchKeys(ctx)
+	return false, errors.New("fps 429")
+}
+
+func (p *finalAttemptKeyAndTransferProbe) fetch(ctx context.Context, _ fetchRequest, _ transferProgress) (encryptedMedia, error) {
+	p.onFetch(ctx)
+	return encryptedMedia{}, errors.New("stop after probe")
+}

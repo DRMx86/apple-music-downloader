@@ -1,0 +1,121 @@
+# Containerized deployment of the AMDL Backend.
+#
+#   mkdir -p data/downloads
+#   docker compose up -d
+#
+# Pre-creating ./data/downloads ensures it is owned by your user instead of
+# root:root (the container never chowns /app/data/downloads). By default this
+# pulls the multi-arch prebuilt image from GHCR; no local build is needed. To
+# build from source, see the note next to amdl-backend.image below.
+#
+# Runtime configuration and webhooks are stored in SQLite (./data/db/amdl.db).
+# To change settings after startup:
+#   - runtime & restart fields: PUT /api/v1/config (the console's Settings page),
+#     which saves directly to amdl.db;
+#   - optional overrides: pin individual keys via AMDL_<SECTION>_<KEY> env vars
+#     or a partial ./configs/config.yaml (locked against API writes while set),
+#     and apply runtime file edits with POST /api/v1/config/reload.
+#
+# Stopping or restarting is safe mid-download: running jobs stay running in
+# the database and resume on the next start.
+services:
+  amdl-backend:
+    # Pulls the prebuilt image from GHCR by default (multi-arch linux/amd64 +
+    # linux/arm64). To pin a version, replace latest with a specific tag without
+    # the leading "v", for example :2.5, :2.5.3, or :2.5.4-rc.1 (prereleases do
+    # not move :latest).
+    image: ghcr.io/amdl-web/apple-music-downloader:latest
+    # To build locally from source instead of pulling the image, run compose
+    # from deploy/ in a clone of the repository and uncomment the build block
+    # below (the image line then becomes the tag of the locally built image),
+    # then run docker compose up -d --build. Where proxy.golang.org or
+    # dl-cdn.alpinelinux.org is unreachable, uncomment the mirror build args
+    # too (docs/deployment.md lists both):
+    # build:
+    #   context: ..
+    #   dockerfile: deploy/server/Dockerfile
+    #   args:
+    #     GOPROXY: "https://goproxy.cn,direct"
+    #     ALPINE_MIRROR: "https://mirrors.tuna.tsinghua.edu.cn/alpine"
+    container_name: amdl-backend
+    restart: unless-stopped
+    # Time between SIGTERM and SIGKILL. The backend's shutdown steps are each
+    # bounded (HTTP drain 5s + handlers 5s + library sync 10s + jobs 45s +
+    # downloader 15s + hooks 15s + 10s, about 105s worst case; see
+    # internal/server/shutdown.go), and Docker's default of 10s would cut them
+    # before the database is closed. Keep this above that sum.
+    stop_grace_period: 2m
+    ports:
+      - "18080:18080"
+    environment:
+      # Runtime user: the container starts the entrypoint as root, which gives
+      # the backend's own state (configs, database, data/tmp) to PUID:PGID and
+      # then drops to that user to run the backend; default 1000:1000. Set them
+      # to the uid/gid that owns the host directories. The downloads directory
+      # is never re-owned: create it on the host before the first start and
+      # make it writable by PUID:PGID. This mode keeps only the one group
+      # PGID; when write access comes through a supplementary group (Synology's
+      # administrators, gid 101), use user: plus group_add instead, see
+      # docs/deployment.md.
+      # PUID: "1000"
+      # PGID: "1000"
+      # Time zone for log timestamps and for the local time seen by commands in
+      # exec hooks. The image ships tzdata, so an IANA time zone name such as
+      # "Asia/Shanghai" is all that is needed.
+      TZ: "UTC"
+      # Runtime settings live in amdl.db and are edited in the console's
+      # Settings page. Individual keys can also be pinned via
+      # AMDL_<SECTION>_<KEY> environment variables (locking those keys against
+      # API writes); unrecognized AMDL_* variables log a startup warning. Apple
+      # Music provisioning, sign-in, and FairPlay decryption run natively in
+      # pure Go inside the backend — open http://<host>:18080/console/ and sign
+      # in on the Account page.
+    extra_hosts:
+      # Lets containers on Linux reach the host through host.docker.internal too.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Optional config/override directory: synced config.example.yaml and
+      # hooks.example.yaml docs, plus optional partial config.yaml overrides
+      # and read-only hooks.yaml (for exec hooks). Not required for normal UI use.
+      - ./configs:/app/configs
+      # SQLite database directory (database.path defaults to data/db/amdl.db).
+      # Also stores native Apple Music account state (accounts/, keys/,
+      # usertoken/) and the on-demand Beta WASM console bundle (wasm/, served at
+      # /wasm/ once installed from GitHub Releases).
+      - ./data/db:/app/data/db
+      # Download output directory; to put it elsewhere on the host, change the
+      # left side of the colon, for example /path/to/music:/app/data/downloads.
+      - ./data/downloads:/app/data/downloads
+      # The temp directory data/tmp stays inside the container and needs no
+      # mount; with an NVMe drive, mount one there for faster scratch files.
+
+  # Optional Cloudflare WARP SOCKS5/HTTP proxy sidecar for cloud/VPS hosts whose
+  # datacenter IPs receive 503 or rate limits from amp-api.music.apple.com.
+  # Start alongside the backend with:
+  #   docker compose --profile warp up -d
+  # Wait ~15 s for `docker compose --profile warp ps` to show amdl-warp healthy,
+  # then set Settings > Jobs > Catalog proxy (catalog.proxy) to
+  # "socks5://warp:1080", click Test, and click Save. Only Apple catalog/metadata
+  # requests use it; media CDN audio downloads stay direct, and port 1080 stays
+  # internal to the Compose network (never exposed on the host). On a public VPS,
+  # bind amdl-backend's ports to "127.0.0.1:18080:18080" behind an authenticated
+  # reverse proxy or SSH tunnel. See docs/deployment.md.
+  warp:
+    image: caomingjun/warp:latest
+    container_name: amdl-warp
+    profiles: ["warp"]
+    restart: unless-stopped
+    device_cgroup_rules:
+      - "c 10:200 rwm"
+    environment:
+      WARP_SLEEP: "5"
+      # WARP_LICENSE_KEY: "" # optional WARP+ license key
+    cap_add:
+      - MKNOD
+      - AUDIT_WRITE
+      - NET_ADMIN
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv4.conf.all.src_valid_mark=1
+    volumes:
+      - ./data/warp:/var/lib/cloudflare-warp

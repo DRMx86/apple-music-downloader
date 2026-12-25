@@ -1,0 +1,57 @@
+.DS_Store
+.worktrees/
+.claude/worktrees/
+# Personal Claude Code settings.
+.claude/settings.local.json
+# Cloudflare CLI local cache/state.
+.cloudflare/
+
+# Runtime data produced by the rewritten backend.
+data/
+# make build output.
+/bin/
+# make cover and make wasm-console output.
+/build/cover/
+/build/wasm/
+/build/browser-app/
+/dist/
+# make desktop and make desktop-web output.
+/apps/desktop/build/
+/apps/desktop/resources/
+# make tui-web output.
+/apps/amdl/build/
+# node apps/site/build.mjs output.
+/apps/site/dist/
+/apps/site/build/
+
+test/
+
+# docs/ holds the reference documentation the README links to, so it is
+# tracked. Plans and design scratch stay local.
+/docs/superpowers/
+
+*.p8
+keys/
+
+# Editor / IDE settings.
+.idea/
+.vscode/
+
+# Go test & coverage artifacts.
+*.out
+coverage.txt
+
+*.local.yaml
+# Live config file: bootstrapped from the example file on first start and
+# rewritten by PUT /api/v1/config. It is not tracked.
+configs/config.yaml
+configs/hooks.yaml
+# Legacy split runtime file and the one-time archive created after merging it.
+configs/runtime.yaml
+configs/runtime.yaml.pre-merge.bak*
+# Backup created by the previous single-to-split migration may still contain
+# runtime secrets in upgraded workspaces.
+configs/config.yaml.pre-split.bak
+# What deploy/docker-compose.yml creates beside itself when run from a clone
+# (data/ above already matches at any depth).
+/deploy/configs/

@@ -1,0 +1,777 @@
+package media
+
+import (
+	"context"
+	"fmt"
+	"runtime/debug"
+	"slices"
+	"strings"
+	"sync"
+
+	"amdl/internal/applemusic"
+)
+
+const (
+	// metadataPrefetchWaveSize matches applemusic.CatalogClient's 64-ID
+	// SongsBatch chunk size so each prefetch wave maps cleanly to one song
+	// batch request and Wave 0 gates job startup on a single batch round-trip.
+	metadataPrefetchWaveSize = 64
+)
+
+type albumMetadataResult struct {
+	done  chan struct{}
+	album applemusic.Collection
+	err   error
+	// retryOnMiss marks a batch-prefetch placeholder that ended without an
+	// album (omitted by AlbumsBatch, batch error/cancel, or panic) so
+	// concurrent r.album waiters fall back to a fresh single-album read
+	// instead of accepting an empty Collection with err == nil.
+	retryOnMiss bool
+}
+
+type prefetchPanic struct {
+	value any
+	stack []byte
+}
+
+func (p *prefetchPanic) Error() string {
+	if len(p.stack) == 0 {
+		return fmt.Sprintf("metadata prefetch panic: %v", p.value)
+	}
+	return fmt.Sprintf("metadata prefetch panic: %v\n%s", p.value, p.stack)
+}
+
+type songBatchCatalog interface {
+	SongsBatch(ctx context.Context, storefront string, ids []string) (map[string]applemusic.Song, error)
+}
+
+type albumBatchCatalog interface {
+	AlbumsBatch(ctx context.Context, storefront string, ids []string) (map[string]applemusic.Collection, error)
+}
+
+// trackMetadataResolver lives for one job. It batches song and album reads when
+// the underlying catalog supports batch endpoints, while keeping per-track
+// fallback and coalescing album enrichment shared by playlist tracks.
+// Album and artist jobs already carry that enrichment in their resolved track
+// values, so those paths never read the same album again here.
+type trackMetadataResolver struct {
+	downloader *Downloader
+	storefront string
+
+	mu       sync.Mutex
+	songs    map[string]applemusic.Song
+	albums   map[string]*albumMetadataResult
+	waveWait map[string]chan struct{}
+	wavePos  map[string]int
+	cursor   int
+	wakeCh   chan struct{}
+	bgPanic  *prefetchPanic
+
+	// Only the lightweight consumer counts span the plan. Multiple slots
+	// and retries share one song; each resident song pins its album once.
+	remaining  map[string]int
+	albumRefs  map[string]int
+	idleAlbums []string
+}
+
+func newTrackMetadataResolver(d *Downloader, storefront string) *trackMetadataResolver {
+	return &trackMetadataResolver{
+		downloader: d,
+		storefront: storefront,
+		songs:      make(map[string]applemusic.Song),
+		albums:     make(map[string]*albumMetadataResult),
+	}
+}
+
+// planTrack runs before workers or prefetch start. Count even early adoptions:
+// a file can disappear or require a sidecar repair after the initial stat.
+func (r *trackMetadataResolver) planTrack(id string) {
+	if r.remaining == nil {
+		r.remaining = make(map[string]int)
+		r.albumRefs = make(map[string]int)
+	}
+	r.remaining[id]++
+}
+
+// releaseTrack is paired with one terminal item, not one metadata attempt.
+func (r *trackMetadataResolver) releaseTrack(id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.remaining[id] == 0 {
+		return
+	}
+	r.remaining[id]--
+	if r.remaining[id] != 0 {
+		return
+	}
+	delete(r.remaining, id)
+	delete(r.waveWait, id)
+	delete(r.wavePos, id)
+	albumID := r.songs[id].AlbumID
+	delete(r.songs, id)
+	if albumID != "" {
+		r.albumRefs[albumID]--
+		if r.albumRefs[albumID] == 0 {
+			delete(r.albumRefs, albumID)
+			r.idleAlbumLocked(albumID)
+		}
+	}
+	if len(r.remaining) == 0 {
+		clear(r.albums)
+		r.idleAlbums = nil
+	}
+}
+
+// A playlist stub often lacks its AlbumID until SongsBatch returns. Keep
+// one wave of unreferenced albums across that gap. Never evict an in-flight
+// coalescing barrier or an album pinned by an outstanding song.
+func (r *trackMetadataResolver) idleAlbumLocked(id string) {
+	p := r.albums[id]
+	if r.remaining == nil || r.albumRefs[id] != 0 || p == nil {
+		return
+	}
+	select {
+	case <-p.done:
+	default:
+		return
+	}
+	if len(r.idleAlbums) == metadataPrefetchWaveSize {
+		delete(r.albums, r.idleAlbums[0])
+		r.idleAlbums = r.idleAlbums[1:]
+	}
+	r.idleAlbums = append(r.idleAlbums, id)
+}
+
+func (r *trackMetadataResolver) cacheSongLocked(id string, song applemusic.Song) bool {
+	if r.remaining != nil {
+		// An early skip can finish while its wave is still being fetched.
+		if r.remaining[id] == 0 {
+			return false
+		}
+		if albumID := song.AlbumID; albumID != "" {
+			if r.albumRefs[albumID] == 0 && r.albums[albumID] != nil {
+				if i := slices.Index(r.idleAlbums, albumID); i >= 0 {
+					r.idleAlbums = slices.Delete(r.idleAlbums, i, i+1)
+				}
+			}
+			r.albumRefs[albumID]++
+		}
+	}
+	r.songs[id] = song
+	return true
+}
+
+// canReuseResolvedTrack reports whether initial already carries every catalog
+// field a track run needs (including the extendedAssetUrls check from Album /
+// AlbumsBatch), so SongsBatch and SongMetadata can be skipped.
+func canReuseResolvedTrack(initial applemusic.Song, collectionType applemusic.URLType) bool {
+	if strings.TrimSpace(initial.Name) == "" {
+		return false
+	}
+	if applemusic.IsLibrarySongID(initial.ID) {
+		return true
+	}
+	if initial.IsMusicVideo() || collectionType == applemusic.TypeVideo {
+		switch collectionType {
+		case applemusic.TypeVideo:
+			return true
+		case applemusic.TypeAlbum, applemusic.TypeArtist:
+			return strings.TrimSpace(initial.ArtworkURL) != ""
+		default:
+			return false
+		}
+	}
+	switch collectionType {
+	case applemusic.TypeSong:
+		return true
+	case applemusic.TypeAlbum, applemusic.TypeArtist:
+		return initial.ExtendedAssetURLsResolved
+	default:
+		return false
+	}
+}
+
+func (r *trackMetadataResolver) collectPrefetchSongIDs(tracks []applemusic.Song, collectionType applemusic.URLType) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ids := make([]string, 0, len(tracks))
+	seen := make(map[string]struct{}, len(tracks))
+	for _, t := range tracks {
+		if t.ID == "" || t.IsMusicVideo() || applemusic.IsLibrarySongID(t.ID) || canReuseResolvedTrack(t, collectionType) {
+			continue
+		}
+		if _, cached := r.songs[t.ID]; cached {
+			continue
+		}
+		if _, planned := r.waveWait[t.ID]; planned {
+			continue
+		}
+		if _, dup := seen[t.ID]; dup {
+			continue
+		}
+		seen[t.ID] = struct{}{}
+		ids = append(ids, t.ID)
+	}
+	return ids
+}
+
+func (r *trackMetadataResolver) prefetchSongIDs(ctx context.Context, bc songBatchCatalog, ids []string) []applemusic.Song {
+	if len(ids) == 0 || ctx.Err() != nil {
+		return nil
+	}
+	r.mu.Lock()
+	missing := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if _, cached := r.songs[id]; !cached && (r.remaining == nil || r.remaining[id] > 0) {
+			missing = append(missing, id)
+		}
+	}
+	r.mu.Unlock()
+	if len(missing) == 0 {
+		return nil
+	}
+	fetched, err := bc.SongsBatch(ctx, r.storefront, missing)
+	if len(fetched) == 0 || (err != nil && ctx.Err() != nil) {
+		return nil
+	}
+	out := make([]applemusic.Song, 0, len(fetched))
+	r.mu.Lock()
+	for _, id := range missing {
+		s, ok := fetched[id]
+		if !ok || !r.cacheSongLocked(id, s) {
+			continue
+		}
+		out = append(out, s)
+	}
+	if r.remaining == nil && len(out) < len(fetched) {
+		for id, s := range fetched {
+			if _, exists := r.songs[id]; exists {
+				continue
+			}
+			r.songs[id] = s
+			out = append(out, s)
+		}
+	}
+	r.mu.Unlock()
+	r.downloader.noteTargetCatalogTracks(r.storefront, out)
+	return out
+}
+
+func (r *trackMetadataResolver) prefetchWave(ctx context.Context, bc songBatchCatalog, ids []string, includeAlbums bool) {
+	fetched := r.prefetchSongIDs(ctx, bc, ids)
+	if includeAlbums && len(fetched) > 0 && ctx.Err() == nil {
+		r.prefetchAlbumsBatch(ctx, fetched, true)
+	}
+}
+
+func (r *trackMetadataResolver) advanceCursorLocked(pos int) {
+	if pos <= r.cursor {
+		return
+	}
+	r.cursor = pos
+	if r.wakeCh != nil {
+		select {
+		case r.wakeCh <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// startPrefetchPipeline partitions uncached tracks into 64-track waves aligned
+// with maxCatalogSongBatchSize, synchronously completes Wave 0 before returning,
+// and—when more than one wave exists—starts a single bounded-lookahead
+// background goroutine to prefetch subsequent waves while download workers run.
+//
+// Each song scheduled in waves >= 1 is bound to its wave's completion barrier
+// in r.waveWait so fast workers wait for the batched wave instead of racing
+// ahead and amplifying per-track SongMetadata/Album calls. The returned stop
+// function cancels the background goroutine and waits for it to exit; callers
+// must defer it.
+func (r *trackMetadataResolver) startPrefetchPipeline(ctx context.Context, tracks []applemusic.Song, collectionType applemusic.URLType, includeAlbums bool, lookaheadLimit int) func() {
+	noop := func() {}
+	if len(tracks) <= 1 || r.downloader == nil || r.downloader.catalog == nil {
+		return noop
+	}
+	bc, ok := r.downloader.catalog.(songBatchCatalog)
+	if !ok {
+		return noop
+	}
+	ids := r.collectPrefetchSongIDs(tracks, collectionType)
+	if len(ids) <= 1 {
+		return noop
+	}
+
+	waveCount := (len(ids) + metadataPrefetchWaveSize - 1) / metadataPrefetchWaveSize
+	waves := make([][]string, waveCount)
+	for w := range waveCount {
+		start := w * metadataPrefetchWaveSize
+		end := min(start+metadataPrefetchWaveSize, len(ids))
+		waves[w] = ids[start:end]
+	}
+
+	// Synchronously finish Wave 0 so small collections (<= 64 tracks) incur zero
+	// background goroutine overhead and large playlists begin downloading after
+	// a single 64-song wave instead of blocking on the entire playlist.
+	r.prefetchWave(ctx, bc, waves[0], includeAlbums)
+	if waveCount == 1 || ctx.Err() != nil {
+		return noop
+	}
+
+	// Bound how far ahead of the worker cursor the background prefetcher runs:
+	// at most max(2*64, 2*lookaheadLimit) tracks ahead. A wave covering
+	// [waveStart, waveStart+64) fits within [cursor, cursor+window) when
+	// waveStart <= cursor + (window - 64). Because window >= 2*64, Wave 1
+	// (waveStart == 64) begins immediately at cursor == 0 while Wave 2+ wait
+	// until workers advance into earlier waves.
+	window := max(2*metadataPrefetchWaveSize, 2*lookaheadLimit)
+	windowAhead := window - metadataPrefetchWaveSize
+
+	doneChs := make([]chan struct{}, waveCount)
+	for w := 1; w < waveCount; w++ {
+		doneChs[w] = make(chan struct{})
+	}
+	wakeCh := make(chan struct{}, 1)
+
+	r.mu.Lock()
+	if r.waveWait == nil {
+		r.waveWait = make(map[string]chan struct{}, len(ids)-len(waves[0]))
+	}
+	if r.wavePos == nil {
+		r.wavePos = make(map[string]int, len(ids))
+	}
+	r.cursor = 0
+	r.wakeCh = wakeCh
+	for pos, id := range ids {
+		r.wavePos[id] = pos
+		if w := pos / metadataPrefetchWaveSize; w >= 1 {
+			r.waveWait[id] = doneChs[w]
+		}
+	}
+	r.mu.Unlock()
+
+	bgCtx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		closedFrom := 1
+		defer func() {
+			if p := recover(); p != nil {
+				r.mu.Lock()
+				if r.bgPanic == nil {
+					r.bgPanic = &prefetchPanic{value: p, stack: debug.Stack()}
+				}
+				r.mu.Unlock()
+			}
+			for w := closedFrom; w < len(doneChs); w++ {
+				close(doneChs[w])
+			}
+		}()
+		for w := 1; w < waveCount; w++ {
+			waveStart := w * metadataPrefetchWaveSize
+			for {
+				r.mu.Lock()
+				ready := waveStart <= r.cursor+windowAhead
+				r.mu.Unlock()
+				if ready {
+					break
+				}
+				select {
+				case <-bgCtx.Done():
+					return
+				case <-wakeCh:
+				}
+			}
+			if bgCtx.Err() != nil {
+				return
+			}
+			r.prefetchWave(bgCtx, bc, waves[w], includeAlbums)
+			close(doneChs[w])
+			closedFrom = w + 1
+		}
+	}()
+
+	var stopOnce sync.Once
+	return func() {
+		stopOnce.Do(func() {
+			cancel()
+			wg.Wait()
+			r.mu.Lock()
+			bgPanic := r.bgPanic
+			r.mu.Unlock()
+			if bgPanic != nil {
+				panic(bgPanic)
+			}
+		})
+	}
+}
+
+// prefetchSongs batch-fetches song metadata in chunks of 64 when the catalog
+// supports SongsBatch. Tracks whose resolved collection metadata already covers
+// SongMetadata (including extendedAssetUrls) are skipped. Failures are
+// best-effort and leave individual tracks to fall back through SongMetadata
+// with normal retry reporting.
+func (r *trackMetadataResolver) prefetchSongs(ctx context.Context, tracks []applemusic.Song, collectionType applemusic.URLType) []applemusic.Song {
+	if len(tracks) <= 1 || r.downloader == nil || r.downloader.catalog == nil {
+		return nil
+	}
+	bc, ok := r.downloader.catalog.(songBatchCatalog)
+	if !ok {
+		return nil
+	}
+	ids := r.collectPrefetchSongIDs(tracks, collectionType)
+	if len(ids) <= 1 {
+		return nil
+	}
+	return r.prefetchSongIDs(ctx, bc, ids)
+}
+
+// prefetchAlbums batch-fetches albums in chunks of 12 (for playlists/stations
+// whose tracks need album enrichment) when the catalog supports AlbumsBatch.
+func (r *trackMetadataResolver) prefetchAlbums(ctx context.Context, songs []applemusic.Song) {
+	r.prefetchAlbumsBatch(ctx, songs, false)
+}
+
+func (r *trackMetadataResolver) prefetchAlbumsBatch(ctx context.Context, songs []applemusic.Song, allowSingle bool) {
+	minCount := 2
+	if allowSingle {
+		minCount = 1
+	}
+	if len(songs) < minCount || ctx.Err() != nil || r.downloader == nil || r.downloader.catalog == nil {
+		return
+	}
+	bc, ok := r.downloader.catalog.(albumBatchCatalog)
+	if !ok {
+		return
+	}
+	r.mu.Lock()
+	ids := make([]string, 0, len(songs))
+	seen := make(map[string]struct{}, len(songs))
+	for _, s := range songs {
+		if s.AlbumID == "" || (r.remaining != nil && r.albumRefs[s.AlbumID] == 0) {
+			continue
+		}
+		if _, cached := r.albums[s.AlbumID]; cached {
+			continue
+		}
+		if _, dup := seen[s.AlbumID]; dup {
+			continue
+		}
+		seen[s.AlbumID] = struct{}{}
+		ids = append(ids, s.AlbumID)
+	}
+	if len(ids) < minCount {
+		r.mu.Unlock()
+		return
+	}
+	pending := make(map[string]*albumMetadataResult, len(ids))
+	for _, id := range ids {
+		p := &albumMetadataResult{done: make(chan struct{})}
+		r.albums[id] = p
+		pending[id] = p
+	}
+	r.mu.Unlock()
+
+	settled := false
+	defer func() {
+		if settled {
+			return
+		}
+		r.mu.Lock()
+		for id, p := range pending {
+			if r.albums[id] == p {
+				delete(r.albums, id)
+			}
+			p.retryOnMiss = true
+			close(p.done)
+		}
+		r.mu.Unlock()
+	}()
+
+	fetched, err := bc.AlbumsBatch(ctx, r.storefront, ids)
+	usable := err == nil || ctx.Err() == nil
+	r.mu.Lock()
+	for id, p := range pending {
+		if usable {
+			if alb, found := fetched[id]; found {
+				p.album = alb
+				close(p.done)
+				r.idleAlbumLocked(id)
+				continue
+			}
+		}
+		if r.albums[id] == p {
+			delete(r.albums, id)
+		}
+		p.retryOnMiss = true
+		close(p.done)
+	}
+	settled = true
+	r.mu.Unlock()
+}
+
+func (r *trackMetadataResolver) song(ctx context.Context, initial applemusic.Song, collectionType applemusic.URLType) (applemusic.Song, error) {
+	// Reuse already-complete track metadata from single-song resolves and
+	// album/artist resolves fetched with extend[songs]=extendedAssetUrls.
+	// The name guard retains a defensive fallback for callers that provide
+	// only an Adam ID or unresolved track stub.
+	if canReuseResolvedTrack(initial, collectionType) {
+		return initial, nil
+	}
+	if initial.IsMusicVideo() || collectionType == applemusic.TypeVideo {
+		if mc, ok := r.downloader.catalog.(musicVideoCatalog); ok && initial.ID != "" {
+			mv, err := mc.MusicVideo(ctx, r.storefront, initial.ID)
+			if err != nil {
+				return applemusic.Song{}, err
+			}
+			mv.Kind = applemusic.TypeVideo
+			return mergeResolvedSong(mv, initial), nil
+		}
+		initial.Kind = applemusic.TypeVideo
+		return initial, nil
+	}
+
+	r.mu.Lock()
+	if r.bgPanic != nil {
+		p := r.bgPanic
+		r.mu.Unlock()
+		panic(p)
+	}
+	if pos, ok := r.wavePos[initial.ID]; ok {
+		r.advanceCursorLocked(pos)
+	}
+	waitCh := r.waveWait[initial.ID]
+	var (
+		song       applemusic.Song
+		prefetched bool
+	)
+	if waitCh == nil {
+		song, prefetched = r.songs[initial.ID]
+	}
+	r.mu.Unlock()
+	if waitCh != nil {
+		select {
+		case <-ctx.Done():
+			r.mu.Lock()
+			bgPanic := r.bgPanic
+			r.mu.Unlock()
+			if bgPanic != nil {
+				panic(bgPanic)
+			}
+			return applemusic.Song{}, ctx.Err()
+		case <-waitCh:
+		}
+		r.mu.Lock()
+		bgPanic := r.bgPanic
+		song, prefetched = r.songs[initial.ID]
+		r.mu.Unlock()
+		if bgPanic != nil {
+			panic(bgPanic)
+		}
+		if err := ctx.Err(); err != nil {
+			return applemusic.Song{}, err
+		}
+	}
+	if !prefetched {
+		// CatalogClient owns the process-wide Apple request gate; do not layer a
+		// second metadata limiter here or a track could hold one global resource
+		// while waiting for another.
+		var err error
+		if applemusic.IsLibrarySongID(initial.ID) {
+			song, err = r.downloader.readLibrarySong(ctx, r.storefront, initial.ID)
+		} else {
+			song, err = r.downloader.catalog.SongMetadata(ctx, r.storefront, initial.ID)
+			if err == nil {
+				r.downloader.noteTargetCatalogTracks(r.storefront, []applemusic.Song{song})
+			}
+		}
+		if err != nil {
+			return applemusic.Song{}, err
+		}
+	}
+	song = mergeResolvedSong(song, initial)
+	if collectionType == applemusic.TypeAlbum || collectionType == applemusic.TypeArtist {
+		// Album track relationships are authoritative for placement. In
+		// particular, the same catalog song ID can belong to multiple albums;
+		// the lightweight song refresh may describe only its default album and
+		// must not redirect every occurrence into that album's output path.
+		song = preserveCollectionTrackContext(song, initial)
+	}
+	if (collectionType != applemusic.TypePlaylist && collectionType != applemusic.TypeStation) || song.AlbumID == "" {
+		return song, nil
+	}
+
+	// Playlist and station track payloads do not carry the collection-level
+	// album fields available to album and artist resolves (station tracks come
+	// from the rolling next-tracks feed, whose album relationship lacks
+	// per-track disc totals and the album artist id). Preserve Song's
+	// historical best-effort enrichment, but share one album read across
+	// every concurrent worker and all tracks in the active window.
+	album, err := r.album(ctx, song.AlbumID)
+	if err == nil && len(album.Tracks) > 0 {
+		song = applemusic.EnrichWithAlbum(song, album)
+	}
+	return song, nil
+}
+
+func (r *trackMetadataResolver) album(ctx context.Context, albumID string) (applemusic.Collection, error) {
+	for {
+		r.mu.Lock()
+		if pending, ok := r.albums[albumID]; ok {
+			r.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return applemusic.Collection{}, ctx.Err()
+			case <-pending.done:
+				if pending.retryOnMiss {
+					if err := ctx.Err(); err != nil {
+						return applemusic.Collection{}, err
+					}
+					continue
+				}
+				return pending.album, pending.err
+			}
+		}
+		pending := &albumMetadataResult{done: make(chan struct{})}
+		r.albums[albumID] = pending
+		r.mu.Unlock()
+
+		settled := false
+		defer func() {
+			if settled {
+				return
+			}
+			r.mu.Lock()
+			if r.albums[albumID] == pending {
+				delete(r.albums, albumID)
+			}
+			pending.retryOnMiss = true
+			close(pending.done)
+			r.mu.Unlock()
+		}()
+
+		if applemusic.IsLibraryAlbumID(albumID) {
+			pending.album, pending.err = r.downloader.readLibraryAlbum(ctx, r.storefront, albumID)
+		} else {
+			pending.album, pending.err = r.downloader.catalog.Album(ctx, r.storefront, albumID)
+		}
+		r.mu.Lock()
+		if pending.err != nil && r.albums[albumID] == pending {
+			// Do not retain transient failures for the whole job. Concurrent callers
+			// still share this result, while a later track may try the album again.
+			delete(r.albums, albumID)
+		}
+		settled = true
+		close(pending.done)
+		r.idleAlbumLocked(albumID)
+		r.mu.Unlock()
+		return pending.album, pending.err
+	}
+}
+
+func (r *trackMetadataResolver) albumTrackCount(albumID string) int {
+	if r == nil || albumID == "" {
+		return 0
+	}
+	r.mu.Lock()
+	pending, ok := r.albums[albumID]
+	r.mu.Unlock()
+	if !ok {
+		return 0
+	}
+	select {
+	case <-pending.done:
+		if pending.err != nil {
+			return 0
+		}
+		return pending.album.TrackCount
+	default:
+		return 0
+	}
+}
+
+func mergeResolvedSong(song, initial applemusic.Song) applemusic.Song {
+	song.ID = firstNonEmpty(song.ID, initial.ID)
+	if song.Kind == "" {
+		song.Kind = initial.Kind
+	}
+	song.Name = firstNonEmpty(song.Name, initial.Name)
+	song.ArtistName = firstNonEmpty(song.ArtistName, initial.ArtistName)
+	if len(song.Artists) == 0 && len(initial.Artists) > 0 {
+		song.Artists = append([]string(nil), initial.Artists...)
+	}
+	song.AlbumName = firstNonEmpty(song.AlbumName, initial.AlbumName)
+	song.ComposerName = firstNonEmpty(song.ComposerName, initial.ComposerName)
+	if len(song.GenreNames) == 0 {
+		song.GenreNames = append([]string(nil), initial.GenreNames...)
+	}
+	song.ReleaseDate = firstNonEmpty(song.ReleaseDate, initial.ReleaseDate)
+	if song.TrackNumber == 0 {
+		song.TrackNumber = initial.TrackNumber
+	}
+	if song.DiscNumber == 0 {
+		song.DiscNumber = initial.DiscNumber
+	}
+	if song.DurationInMillis == 0 {
+		song.DurationInMillis = initial.DurationInMillis
+	}
+	song.ISRC = firstNonEmpty(song.ISRC, initial.ISRC)
+	song.ContentRating = firstNonEmpty(song.ContentRating, initial.ContentRating)
+	song.AppleDigitalMaster = song.AppleDigitalMaster || initial.AppleDigitalMaster
+	if len(song.AudioTraits) == 0 && len(initial.AudioTraits) > 0 {
+		song.AudioTraits = append([]string(nil), initial.AudioTraits...)
+	}
+	if song.AlbumID == "" || song.AlbumID == initial.AlbumID {
+		song.IsCompilation = song.IsCompilation || initial.IsCompilation
+	}
+	song.ArtworkURL = firstNonEmpty(song.ArtworkURL, initial.ArtworkURL)
+	song.ArtistArtworkURL = firstNonEmpty(song.ArtistArtworkURL, initial.ArtistArtworkURL)
+	song.EnhancedHLS = firstNonEmpty(song.EnhancedHLS, initial.EnhancedHLS)
+	song.ExtendedAssetURLsResolved = song.ExtendedAssetURLsResolved || initial.ExtendedAssetURLsResolved
+	song.AlbumID = firstNonEmpty(song.AlbumID, initial.AlbumID)
+	song.ArtistID = firstNonEmpty(song.ArtistID, initial.ArtistID)
+
+	// Collection resolves have more authoritative album-wide values than the
+	// individual song relationship, especially disc and track totals.
+	song.AlbumArtist = firstNonEmpty(initial.AlbumArtist, song.AlbumArtist)
+	if len(initial.AlbumArtists) > 0 {
+		song.AlbumArtists = append([]string(nil), initial.AlbumArtists...)
+	}
+	song.AlbumArtistID = firstNonEmpty(initial.AlbumArtistID, song.AlbumArtistID)
+	song.AlbumArtworkURL = firstNonEmpty(initial.AlbumArtworkURL, song.AlbumArtworkURL)
+	song.AlbumArtistArtworkURL = firstNonEmpty(initial.AlbumArtistArtworkURL, song.AlbumArtistArtworkURL)
+	song.AlbumRelease = firstNonEmpty(initial.AlbumRelease, song.AlbumRelease)
+	song.Copyright = firstNonEmpty(initial.Copyright, song.Copyright)
+	song.RecordLabel = firstNonEmpty(initial.RecordLabel, song.RecordLabel)
+	song.UPC = firstNonEmpty(initial.UPC, song.UPC)
+	if initial.TrackCount > 0 {
+		song.TrackCount = initial.TrackCount
+	}
+	if initial.DiscCount > 0 {
+		song.DiscCount = initial.DiscCount
+	}
+	return song
+}
+
+func preserveCollectionTrackContext(song, initial applemusic.Song) applemusic.Song {
+	if initial.AlbumID != "" {
+		song.IsCompilation = initial.IsCompilation
+	}
+	song.AlbumID = firstNonEmpty(initial.AlbumID, song.AlbumID)
+	song.AlbumName = firstNonEmpty(initial.AlbumName, song.AlbumName)
+	song.AlbumArtist = firstNonEmpty(initial.AlbumArtist, song.AlbumArtist)
+	if initial.AlbumID != "" || initial.AlbumArtist != "" || len(initial.AlbumArtists) > 0 {
+		// Keep the collection album's own structured album artist list,
+		// including an empty list on compilations so a multi-artist default
+		// album from SongMetadata cannot leak onto "Various Artists".
+		song.AlbumArtists = append([]string(nil), initial.AlbumArtists...)
+	}
+	song.ArtworkURL = firstNonEmpty(initial.ArtworkURL, song.ArtworkURL)
+	if initial.TrackNumber > 0 {
+		song.TrackNumber = initial.TrackNumber
+	}
+	if initial.DiscNumber > 0 {
+		song.DiscNumber = initial.DiscNumber
+	}
+	return song
+}
